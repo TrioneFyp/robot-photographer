@@ -110,4 +110,4 @@ def test_resolve_path_is_relative_to_project_root():
     cfg = load_config()
     model = cfg.resolve_path(cfg.pose.model_path)
     assert model.is_absolute()
-    assert model.parts[-2:] == ("models", "pose_landmarker_full.task")
+    assert model.parts[-2:] == ("models", "pose_landmarker_lite.task")

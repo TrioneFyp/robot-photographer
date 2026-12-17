@@ -11,10 +11,9 @@ sessions/*
 # Downloaded model files (re-download with scripts/download_model.py)
 models/*.task
 
-# Large videos — keep only small test clips in git
+# Videos — test clips are NOT committed (team decision 2026-12-17); share them outside git
 *.mp4
 *.avi
-!data/clips/*_small.mp4
 
 # Editors / OS
 .vscode/

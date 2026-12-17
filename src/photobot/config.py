@@ -60,6 +60,7 @@ class FramingConfig:
     target_h: float
     target_h_upper: float
     head_top_k: float
+    min_leg_torso_ratio: float
     x_target: str
     margin: float
     min_visibility: float
@@ -103,6 +104,7 @@ class SafetyConfig:
 @dataclass(frozen=True)
 class CaptureConfig:
     settle_s: float
+    timeout_s: float
     contact_sheet_cols: int
     thumb_width: int
 

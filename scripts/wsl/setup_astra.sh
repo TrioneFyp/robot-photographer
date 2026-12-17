@@ -6,7 +6,8 @@
 #
 # What it does (each step is safe to repeat):
 #   1. apt: python3-venv (to make a Python environment), libusb-1.0-0 (USB access used by Orbbec's driver),
-#      libgles2 (MediaPipe's Linux library links to libGLESv2.so.2 even on CPU), curl + ca-certificates.
+#      libgles2 (MediaPipe's Linux library links to libGLESv2.so.2 even on CPU), libsm6 + libice6 (OpenCV's
+#      Qt window plugin needs libSM.so.6 / libICE.so.6 to show windows through WSLg), curl + ca-certificates.
 #   2. Downloads Orbbec's OpenNI2 runtime for Linux x64 into ~/orbbec_openni2, from Orbbec's official
 #      ros_astra_camera repository at a FIXED commit, and checks every file's SHA-256 checksum.
 #      Why Orbbec's build: Ubuntu's own libopenni2 does not recognise Orbbec cameras (vendor id 2bc5).
@@ -30,7 +31,7 @@ as_user() { sudo -u "$SUDO_USER" -H "$@"; }
 # --- 1. Ubuntu packages -------------------------------------------------------------------------------
 echo "== 1/4 Installing Ubuntu packages"
 apt-get update -qq
-apt-get install -y -qq python3-venv libusb-1.0-0 libgles2 curl ca-certificates
+apt-get install -y -qq python3-venv libusb-1.0-0 libgles2 libsm6 libice6 curl ca-certificates
 
 # --- 2. Orbbec OpenNI2 runtime ------------------------------------------------------------------------
 echo "== 2/4 Downloading Orbbec OpenNI2 runtime (x64) to $USER_HOME/orbbec_openni2"

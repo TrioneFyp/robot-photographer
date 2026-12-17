@@ -1,8 +1,8 @@
 """Download the MediaPipe Pose Landmarker model bundle(s) into models/.
 
 Usage:
-    python scripts/download_model.py            # the 'full' model (the default in config/default.yaml)
-    python scripts/download_model.py lite       # the faster, less accurate model
+    python scripts/download_model.py            # the 'lite' model (the default in config/default.yaml)
+    python scripts/download_model.py full       # slower, in theory more accurate
     python scripts/download_model.py all        # lite, full and heavy
 
 The URLs are the ones listed in the "Models" table of Google's official Pose Landmarker guide
@@ -48,7 +48,7 @@ def download(variant: str) -> Path:
 
 
 def main(argv: list[str]) -> int:
-    choice = argv[0] if argv else "full"
+    choice = argv[0] if argv else "lite"
     if choice not in (*MODEL_URLS, "all"):
         print(f"Unknown model '{choice}'. Choose one of: {', '.join(MODEL_URLS)}, all")
         return 2

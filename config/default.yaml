@@ -11,7 +11,7 @@ camera:
   calibration_file: null    # e.g. calib/webcam.yaml after Phase 5; null = no undistortion
 
 pose:
-  model_path: models/pose_landmarker_full.task   # full = better accuracy; switch to lite if fps < 10
+  model_path: models/pose_landmarker_lite.task   # lite: ~37 ms/frame vs full ~58 ms (slowest 109 ms > 100 ms loop); same detections at 3 m (DECISIONS.md)
   min_detection_confidence: 0.5   # MediaPipe default; lower finds more people but more false detections
   min_tracking_confidence: 0.5    # MediaPipe default; below this the tracker re-runs full detection
   min_presence_confidence: 0.5    # MediaPipe default; below this the pose counts as "no person"
@@ -21,6 +21,7 @@ framing:
   target_h: 0.65            # subject height as a fraction of image height (full body): room above head and below feet
   target_h_upper: 0.70      # head-to-hips fraction of image height in upper_body mode
   head_top_k: 0.6           # head top = nose_y - k * (shoulder_mid_y - nose_y); no landmark exists for the top of the head
+  min_leg_torso_ratio: 1.0  # standing check: hip-to-ankle height >= this x shoulder-to-hip height (standing ~1.5, sitting << 1)
   x_target: thirds          # thirds | center — the brief names the rule of thirds
   margin: 0.05              # key points must stay at least 5% inside the frame edge, otherwise "cut"
   min_visibility: 0.5       # landmarks below this visibility are treated as unreliable
@@ -56,6 +57,7 @@ safety:
 
 capture:
   settle_s: 0.5             # wait after stopping before the photo, to avoid motion blur
+  timeout_s: 30.0           # brief: a photo within 30 s; after this, save the best frame seen (marked "timeout")
   contact_sheet_cols: 4     # thumbnails per row on the contact sheet
   thumb_width: 320          # thumbnail width in pixels (half of 640)
 

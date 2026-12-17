@@ -28,15 +28,12 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))  # so `import photobot` works with
 import cv2  # noqa: E402
 
 from photobot.config import DEFAULT_CONFIG_PATH, ROBOT_CONFIG_PATH, load_config  # noqa: E402
+from photobot.overlay import draw_status  # noqa: E402
 from photobot.sources import VideoFileSource, WebcamSource, make_source  # noqa: E402
 
 
 def draw_text(image, lines: list[str]) -> None:
-    """White text with a black outline so it is readable on any background."""
-    for i, text in enumerate(lines):
-        org = (10, 25 + 25 * i)
-        cv2.putText(image, text, org, cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 4, cv2.LINE_AA)
-        cv2.putText(image, text, org, cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1, cv2.LINE_AA)
+    draw_status(image, lines)
 
 
 def main() -> int:

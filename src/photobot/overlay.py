@@ -1,6 +1,68 @@
-"""Overlay: all drawing on the debug view (landmarks, target box, thirds lines, state, advice).
+"""Overlay: all drawing on the debug view (skeleton coloured by visibility, status text).
 
-Role in the pipeline: shows the humans what the program sees and decides.
-
-Filled in during Phase 2 onwards.
+Role in the pipeline: shows the humans what the program sees. Drawing never changes any decision; it only
+draws on a copy of the image. Later phases add the target box, thirds lines, state and advice here.
 """
+
+from __future__ import annotations
+
+import cv2
+import numpy as np
+
+from photobot import types as T
+from photobot.types import Landmarks
+
+# Lines of the stick figure (pairs of landmark indices). Face: only eyes-nose-ears, to keep it readable.
+SKELETON = [
+    (T.LEFT_EAR, T.LEFT_EYE), (T.LEFT_EYE, T.NOSE), (T.NOSE, T.RIGHT_EYE), (T.RIGHT_EYE, T.RIGHT_EAR),
+    (T.LEFT_SHOULDER, T.RIGHT_SHOULDER), (T.LEFT_HIP, T.RIGHT_HIP),
+    (T.LEFT_SHOULDER, T.LEFT_HIP), (T.RIGHT_SHOULDER, T.RIGHT_HIP),
+    (T.LEFT_SHOULDER, T.LEFT_ELBOW), (T.LEFT_ELBOW, T.LEFT_WRIST),
+    (T.RIGHT_SHOULDER, T.RIGHT_ELBOW), (T.RIGHT_ELBOW, T.RIGHT_WRIST),
+    (T.LEFT_HIP, T.LEFT_KNEE), (T.LEFT_KNEE, T.LEFT_ANKLE),
+    (T.RIGHT_HIP, T.RIGHT_KNEE), (T.RIGHT_KNEE, T.RIGHT_ANKLE),
+    (T.LEFT_ANKLE, T.LEFT_HEEL), (T.LEFT_HEEL, T.LEFT_FOOT_INDEX), (T.LEFT_ANKLE, T.LEFT_FOOT_INDEX),
+    (T.RIGHT_ANKLE, T.RIGHT_HEEL), (T.RIGHT_HEEL, T.RIGHT_FOOT_INDEX), (T.RIGHT_ANKLE, T.RIGHT_FOOT_INDEX),
+]
+KEY_POINTS = sorted({i for pair in SKELETON for i in pair})
+
+
+def visibility_colour(v: float) -> tuple[int, int, int]:
+    """Red (v = 0) -> yellow (0.5) -> green (1), in BGR."""
+    v = float(np.clip(v, 0.0, 1.0))
+    return (0, int(255 * min(1.0, 2 * v)), int(255 * min(1.0, 2 * (1 - v))))
+
+
+def draw_skeleton(image: np.ndarray, landmarks: Landmarks) -> None:
+    """Draw the stick figure in place. Points outside the image are simply not visible (OpenCV clips)."""
+    if not landmarks.detected:
+        return
+    h, w = image.shape[:2]
+    px = [(int(round(x * w)), int(round(y * h))) for x, y in landmarks.points[:, :2]]
+    vis = landmarks.points[:, 3]
+    for a, b in SKELETON:
+        cv2.line(image, px[a], px[b], visibility_colour(min(vis[a], vis[b])), 2, cv2.LINE_AA)
+    for i in KEY_POINTS:
+        cv2.circle(image, px[i], 4, visibility_colour(vis[i]), -1, cv2.LINE_AA)
+        cv2.circle(image, px[i], 4, (0, 0, 0), 1, cv2.LINE_AA)
+
+
+def draw_label(image: np.ndarray, text: str, org: tuple[int, int], colour=(255, 255, 255),
+               scale: float = 0.6, thickness: int = 1) -> None:
+    """Text on a solid black box, readable on any background.
+
+    Why a box and not a thick black outline: in OpenCV 5 a thicker stroke also makes the letters WIDER, so a
+    thick black copy under thin white text no longer lines up and the text looks doubled.
+    """
+    if not text:
+        return
+    (w, h), baseline = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, thickness)
+    x, y = org
+    cv2.rectangle(image, (x - 4, y - h - 4), (x + w + 4, y + baseline + 2), (0, 0, 0), -1)
+    cv2.putText(image, text, (x, y), cv2.FONT_HERSHEY_SIMPLEX, scale, colour, thickness, cv2.LINE_AA)
+
+
+def draw_status(image: np.ndarray, lines: list[str]) -> None:
+    """Status lines in the top-left corner."""
+    for i, text in enumerate(lines):
+        draw_label(image, text, (10, 25 + 28 * i))

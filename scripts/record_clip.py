@@ -27,6 +27,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))  # so `import photobot` works with
 import cv2  # noqa: E402
 
 from photobot.config import DEFAULT_CONFIG_PATH, ROBOT_CONFIG_PATH, load_config  # noqa: E402
+from photobot.overlay import draw_label  # noqa: E402
 from photobot.sources import WebcamSource, make_source  # noqa: E402
 
 CLIPS_DIR = PROJECT_ROOT / "data" / "clips"
@@ -35,8 +36,7 @@ MEASURE_S = 1.5  # then measure the real frame rate over at least this long
 
 
 def draw_text(image, text: str, colour=(255, 255, 255)) -> None:
-    cv2.putText(image, text, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 4, cv2.LINE_AA)
-    cv2.putText(image, text, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, colour, 2, cv2.LINE_AA)
+    draw_label(image, text, (10, 30), colour, scale=0.8, thickness=2)
 
 
 def main() -> int:
@@ -47,7 +47,17 @@ def main() -> int:
     parser.add_argument("--robot", action="store_true", help="use config/robot.yaml (the robot's camera)")
     parser.add_argument("--index", type=int, help="webcam index (default: camera.webcam_index in config)")
     parser.add_argument("--overwrite", action="store_true", help="replace the clip if it already exists")
+    parser.add_argument("--no-window", action="store_true", help="record without a preview window")
     args = parser.parse_args()
+
+    def show(image, text: str, colour) -> bool:
+        """Show the preview (unless --no-window); return True if the user pressed q."""
+        if args.no_window:
+            return False
+        shown = image.copy()
+        draw_text(shown, text, colour)
+        cv2.imshow(window, shown)
+        return cv2.waitKey(1) & 0xFF == ord("q")
 
     if not re.fullmatch(r"[A-Za-z0-9_-]+", args.name):
         print("Clip name may only contain letters, digits, _ and -")
@@ -81,10 +91,7 @@ def main() -> int:
             first = first or frame
             if frame.t_capture - t0 >= WARMUP_S:
                 times.append(frame.t_capture)
-            shown = frame.image.copy()
-            draw_text(shown, f"Recording in {max(countdown - (clock() - t0), 0):.0f} ...", (0, 255, 255))
-            cv2.imshow(window, shown)
-            if cv2.waitKey(1) & 0xFF == ord("q"):
+            if show(frame.image, f"Recording in {max(countdown - (clock() - t0), 0):.0f} ...", (0, 255, 255)):
                 print("Cancelled.")
                 return 1
         if first is None or len(times) < 2:
@@ -111,17 +118,15 @@ def main() -> int:
                     continue
                 writer.write(frame.image)
                 n_written += 1
-                shown = frame.image.copy()
-                draw_text(shown, f"REC {clock() - t_rec:4.1f} / {args.seconds:.0f} s", (0, 0, 255))
-                cv2.imshow(window, shown)
-                if cv2.waitKey(1) & 0xFF == ord("q"):
+                if show(frame.image, f"REC {clock() - t_rec:4.1f} / {args.seconds:.0f} s", (0, 0, 255)):
                     break
         finally:
             writer.release()
         duration = clock() - t_rec
         dropped = source.dropped - dropped_before
 
-    cv2.destroyAllWindows()
+    if not args.no_window:
+        cv2.destroyAllWindows()
     actual_fps = n_written / duration if duration > 0 else 0.0
     print(f"Saved {out_path.relative_to(PROJECT_ROOT)}: {n_written} frames, {duration:.1f} s, "
           f"{w}x{h}, written at {measured_fps:.1f} fps (actual during recording {actual_fps:.1f} fps), "
