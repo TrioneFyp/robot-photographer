@@ -19,6 +19,7 @@ import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "default.yaml"
+ROBOT_CONFIG_PATH = PROJECT_ROOT / "config" / "robot.yaml"   # overrides for the real robot (scripts: --robot)
 
 
 class ConfigError(ValueError):
@@ -137,7 +138,7 @@ class Config:
 
 # Allowed values for the "choose one" settings.
 _CHOICES = {
-    "camera.source": {"webcam", "file", "http", "ros"},
+    "camera.source": {"webcam", "file", "openni2", "http", "ros"},
     "framing.mode": {"full_body", "upper_body"},
     "framing.x_target": {"thirds", "center"},
 }

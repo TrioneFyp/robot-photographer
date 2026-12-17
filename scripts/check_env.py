@@ -1,7 +1,8 @@
 """Check that this machine can run the project: versions, OpenCV package conflict, webcams, model file, config.
 
 Usage:
-    python scripts/check_env.py
+    python scripts/check_env.py            # laptop: webcams 0-3
+    python scripts/check_env.py --robot    # inside WSL: config/robot.yaml + the robot's Astra instead of webcams
 
 Prints OK / PROBLEM lines and exits with code 0 only if no problems were found.
 """
@@ -90,14 +91,37 @@ def check_webcams(max_index: int = 3) -> None:
         problem("no working webcam found (is it plugged in / used by another app / blocked in Windows privacy settings?)")
 
 
-def check_config_and_model() -> None:
+def check_astra() -> None:
+    print("Robot camera (Orbbec Astra through OpenNI2)")
+    try:
+        from photobot.openni2_camera import OpenNI2ColorCamera
+        cam = OpenNI2ColorCamera()
+        cam.open()
+        try:
+            result = None
+            for _ in range(10):  # the first frames can take a moment after opening
+                result = cam.read()
+                if result is not None:
+                    break
+            if result is None:
+                problem("Astra opened but sent no frame (re-attach: usbipd attach --wsl --busid <id>)")
+            else:
+                h, w = result[0].shape[:2]
+                ok(f"Astra colour frame {w}x{h}, OpenNI2 {cam.version}, mirroring {cam.mirroring}")
+        finally:
+            cam.close()
+    except Exception as exc:
+        problem(f"Astra not readable: {exc}")
+
+
+def check_config_and_model(robot: bool) -> None:
     print("Config and model file")
     try:
-        from photobot.config import load_config
-        cfg = load_config()
-        ok("config/default.yaml loads and validates")
+        from photobot.config import DEFAULT_CONFIG_PATH, ROBOT_CONFIG_PATH, load_config
+        cfg = load_config(DEFAULT_CONFIG_PATH, ROBOT_CONFIG_PATH if robot else None)
+        ok("config/default.yaml" + (" + config/robot.yaml" if robot else "") + " load and validate")
     except Exception as exc:
-        problem(f"config/default.yaml: {exc}")
+        problem(f"config: {exc}")
         return
     model = cfg.resolve_path(cfg.pose.model_path)
     if model.is_file() and model.stat().st_size > 0:
@@ -107,11 +131,15 @@ def check_config_and_model() -> None:
 
 
 def main() -> int:
+    robot = "--robot" in sys.argv[1:]
     check_versions()
     check_opencv_packages()
     check_mediapipe_tasks_api()
-    check_config_and_model()
-    check_webcams()
+    check_config_and_model(robot)
+    if robot:
+        check_astra()
+    else:
+        check_webcams()
     print()
     if problems:
         print(f"{len(problems)} problem(s) found:")

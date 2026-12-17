@@ -1,0 +1,6 @@
+# Overrides for the real robot (Kobuki base + Orbbec Astra), applied on top of default.yaml.
+# Scripts use it when given --robot. Only keys that already exist in default.yaml may appear here.
+# Robot facts and how they were found: docs/ROBOT_SETUP.md.
+
+camera:
+  source: openni2           # the Astra has no webcam interface; read through Orbbec's OpenNI2 inside WSL

@@ -4,7 +4,7 @@
 # Robot-specific overrides go in config/robot.yaml (created in Phase 9–10), not here.
 
 camera:
-  source: webcam            # webcam | file | http | ros — where frames come from
+  source: webcam            # webcam | file | openni2 (robot's Astra, WSL/Linux) | http | ros — where frames come from
   webcam_index: 0           # first camera Windows finds; change if check_env.py reports another index
   width: 640                # 640x480 keeps pose detection fast enough on a CPU-only laptop
   height: 480

@@ -94,6 +94,13 @@ def test_override_with_unknown_key_fails(tmp_path):
         load_config(DEFAULT_CONFIG_PATH, override)
 
 
+def test_robot_config_selects_the_astra():
+    from photobot.config import ROBOT_CONFIG_PATH
+    cfg = load_config(DEFAULT_CONFIG_PATH, ROBOT_CONFIG_PATH)
+    assert cfg.camera.source == "openni2"
+    assert cfg.control.max_lin == 0.12  # everything else unchanged
+
+
 def test_missing_file_fails(tmp_path):
     with pytest.raises(ConfigError, match="not found"):
         load_config(tmp_path / "nope.yaml")
