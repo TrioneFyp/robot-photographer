@@ -1,0 +1,67 @@
+# Robot Photographer — every tunable value lives here.
+# Values are STARTING POINTS from docs/BUILD_GUIDE.md §3. When you change one, record the new value,
+# the evidence (log file / plot) and the reason in docs/DECISIONS.md.
+# Robot-specific overrides go in config/robot.yaml (created in Phase 9–10), not here.
+
+camera:
+  source: webcam            # webcam | file | http | ros — where frames come from
+  webcam_index: 0           # first camera Windows finds; change if check_env.py reports another index
+  width: 640                # 640x480 keeps pose detection fast enough on a CPU-only laptop
+  height: 480
+  calibration_file: null    # e.g. calib/webcam.yaml after Phase 5; null = no undistortion
+
+pose:
+  model_path: models/pose_landmarker_full.task   # full = better accuracy; switch to lite if fps < 10
+  min_detection_confidence: 0.5   # MediaPipe default; lower finds more people but more false detections
+  min_tracking_confidence: 0.5    # MediaPipe default; below this the tracker re-runs full detection
+  min_presence_confidence: 0.5    # MediaPipe default; below this the pose counts as "no person"
+
+framing:
+  mode: full_body           # full_body | upper_body — full body lets ankles/heels reveal cut-off feet
+  target_h: 0.65            # subject height as a fraction of image height (full body): room above head and below feet
+  target_h_upper: 0.70      # head-to-hips fraction of image height in upper_body mode
+  head_top_k: 0.6           # head top = nose_y - k * (shoulder_mid_y - nose_y); no landmark exists for the top of the head
+  x_target: thirds          # thirds | center — the brief names the rule of thirds
+  margin: 0.05              # key points must stay at least 5% inside the frame edge, otherwise "cut"
+  min_visibility: 0.5       # landmarks below this visibility are treated as unreliable
+  weights: {size: 1.0, x: 2.0, cut: 1.0}   # score weights; x weighted double because off-centre is most visible
+  good_size_tol: 0.10       # |size error| below this counts as good
+  good_x_tol: 0.05          # |x error| (fraction of image width) below this counts as good
+  good_frames: 10           # consecutive good frames before capture (~1 s at 10 fps) so one lucky frame cannot trigger it
+  smoothing_alpha: 0.5      # EMA weight on the newest measurement: 0.5 balances noise vs lag
+
+person:
+  assumed_height_m: 1.70    # average adult height; used ONLY for the logged distance estimate
+
+control:
+  k_ang: 0.8                # turn gain (rad/s per unit of x error); P-control
+  k_lin: 0.3                # drive gain (m/s per unit of size error); P-control
+  max_ang: 0.4              # rad/s cap — slow enough that the pose tracker keeps up
+  max_lin: 0.12             # m/s cap — slow and safe indoors near a person
+  deadband_x: 0.03          # ignore x errors smaller than this so the robot does not jitter
+  deadband_size: 0.05       # ignore size errors smaller than this so the robot does not jitter
+  turn_first_threshold: 0.15   # if |x error| > this, turn on the spot before driving
+  search_ang: 0.3           # rad/s while searching for a person
+  search_timeout_s: 25.0    # slightly more than one full turn at 0.3 rad/s (2*pi/0.3 = 21 s)
+  backup_speed: 0.06        # m/s backwards when far too close (half of max_lin, gentle)
+
+safety:
+  lost_timeout_s: 0.5       # person missing this long -> zero speed (assessed behaviour)
+  reacquire_window_s: 3.0   # resume if the person is seen again within this, else FAIL
+  stale_frame_s: 0.3        # no new frame this long -> zero speed (3 missed frames at 10 fps)
+  lidar_enabled: false      # off until the LiDAR topic is confirmed in Phase 8
+  lidar_stop_m: 0.35        # stop if an obstacle is closer than this in front
+  lidar_front_deg: 20       # half-angle of the "in front" cone checked by the LiDAR stop
+  estop_key: space          # key that forces zero speed at any time
+
+capture:
+  settle_s: 0.5             # wait after stopping before the photo, to avoid motion blur
+  contact_sheet_cols: 4     # thumbnails per row on the contact sheet
+  thumb_width: 320          # thumbnail width in pixels (half of 640)
+
+logging:
+  save_overlay_video: true  # keep a video of the debug view for the report and failure analysis
+  session_dir: sessions     # every run writes into sessions/<timestamp>/
+
+loop:
+  target_hz: 10             # control loop rate; matches the pose detector's expected CPU speed

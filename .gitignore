@@ -1,0 +1,23 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Run outputs (photos, logs, overlay videos) — too big for git; keep the folder itself
+sessions/*
+!sessions/.gitkeep
+
+# Downloaded model files (re-download with scripts/download_model.py)
+models/*.task
+
+# Large videos — keep only small test clips in git
+*.mp4
+*.avi
+!data/clips/*_small.mp4
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
