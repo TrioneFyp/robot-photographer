@@ -63,6 +63,7 @@ class FramingConfig:
     min_leg_torso_ratio: float
     x_target: str
     margin: float
+    margin_bottom: float
     min_visibility: float
     weights: FramingWeights
     good_size_tol: float

@@ -4,3 +4,12 @@
 
 camera:
   source: openni2           # the Astra has no webcam interface; read through Orbbec's OpenNI2 inside WSL
+
+# Eased framing for the robot camera (team decision 2026-12-22: the camera mount cannot be changed).
+# The camera sits at 34 cm and points slightly up, so people appear LOW in the picture: on the 3 m clip the
+# head top is at 0.32 but the feet at 0.985. Model from that clip: feet_y ~ 0.85 + 0.2 * h, so with the
+# laptop rules (target 0.65, 5 % bottom margin) the feet are ALWAYS "cut" and "good" can never happen.
+# Full reasoning and numbers: docs/DECISIONS.md, "Eased framing for the robot camera".
+framing:
+  target_h: 0.55            # smaller person -> feet at ~0.96; feet stay uncut up to h ~ 0.64 (covers the whole +-10 % good band)
+  margin_bottom: 0.02       # feet need only ~10 px of floor under them; head and sides keep the 5 % margin

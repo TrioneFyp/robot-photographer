@@ -60,3 +60,32 @@ class Landmarks:
     @staticmethod
     def none() -> "Landmarks":
         return Landmarks(points=np.zeros((N_LANDMARKS, 4), dtype=np.float32), detected=False)
+
+
+@dataclass(frozen=True)
+class Measurement:
+    """The few numbers the framing score needs, taken from one frame's landmarks (Phase 3).
+
+    All positions are normalised image coordinates (0..1), y growing DOWNWARDS.
+    detected:      True only if MediaPipe found a person AND the pose makes physical sense (see
+                   measure.plausibility). False means "no usable person": the robot must treat it as lost.
+    reject_reason: why a detection MediaPipe reported was not accepted ("" when accepted or nobody found).
+    y_top:         estimated top of the head (no landmark exists there; see measure.head_top_y).
+    y_bottom:      lowest foot point (full body) or hip line (upper body).
+    h:             y_bottom - y_top, the subject's height as a fraction of the image height.
+    h_reliable:    False when the bottom of the body is cut or hidden: h is then only a guess (too small).
+    x_c:           body centre: mean x of shoulders and hips.
+    n_cut:         number of cut-off parts; cut_parts names them (for the overlay and the log).
+    distance_m:    rough distance to the person, filled in from Phase 5; None until then.
+    """
+
+    detected: bool
+    y_top: float = 0.0
+    y_bottom: float = 0.0
+    h: float = 0.0
+    x_c: float = 0.0
+    n_cut: int = 0
+    cut_parts: tuple[str, ...] = ()
+    h_reliable: bool = False
+    reject_reason: str = ""
+    distance_m: float | None = None

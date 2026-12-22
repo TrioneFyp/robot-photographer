@@ -20,10 +20,11 @@ framing:
   mode: full_body           # full_body | upper_body — full body lets ankles/heels reveal cut-off feet
   target_h: 0.65            # subject height as a fraction of image height (full body): room above head and below feet
   target_h_upper: 0.70      # head-to-hips fraction of image height in upper_body mode
-  head_top_k: 0.6           # head top = nose_y - k * (shoulder_mid_y - nose_y); no landmark exists for the top of the head
+  head_top_k: 0.8           # head top = nose_y - k * (shoulder_mid_y - nose_y); 0.6 sat in the hair on the 3 m clip, crown at k = 0.70-1.04 (mean 0.84)
   min_leg_torso_ratio: 1.0  # standing check: hip-to-ankle height >= this x shoulder-to-hip height (standing ~1.5, sitting << 1)
   x_target: thirds          # thirds | center — the brief names the rule of thirds
-  margin: 0.05              # key points must stay at least 5% inside the frame edge, otherwise "cut"
+  margin: 0.05              # key points must stay at least 5% inside the top / left / right edge, otherwise "cut"
+  margin_bottom: 0.05       # same for the BOTTOM edge (feet); separate because the low robot camera puts feet near the bottom (robot.yaml)
   min_visibility: 0.5       # landmarks below this visibility are treated as unreliable
   weights: {size: 1.0, x: 2.0, cut: 1.0}   # score weights; x weighted double because off-centre is most visible
   good_size_tol: 0.10       # |size error| below this counts as good

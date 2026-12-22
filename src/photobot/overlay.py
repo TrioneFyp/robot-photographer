@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 
 from photobot import types as T
-from photobot.types import Landmarks
+from photobot.types import Landmarks, Measurement
 
 # Lines of the stick figure (pairs of landmark indices). Face: only eyes-nose-ears, to keep it readable.
 SKELETON = [
@@ -66,3 +66,32 @@ def draw_status(image: np.ndarray, lines: list[str]) -> None:
     """Status lines in the top-left corner."""
     for i, text in enumerate(lines):
         draw_label(image, text, (10, 25 + 28 * i))
+
+
+RED = (0, 0, 255)
+CYAN = (255, 255, 0)
+MAGENTA = (255, 0, 255)
+
+
+def draw_measurement(image: np.ndarray, m: Measurement) -> None:
+    """Phase 3 view: head-top line (cyan), feet / hip line (magenta), body centre x_c (vertical, yellow),
+    and the cut-off parts listed in red at the bottom-left. A dashed feet line means h is unreliable.
+
+    A line outside the picture is simply not drawn (OpenCV clips it), which is itself a clue: a missing
+    head-top line means the estimated head top is above the picture.
+    """
+    h, w = image.shape[:2]
+    if not m.detected:
+        if m.reject_reason:
+            draw_label(image, f"REJECTED: {m.reject_reason}", (10, h - 15), RED)
+        return
+    y_top, y_bot, x_c = int(round(m.y_top * h)), int(round(m.y_bottom * h)), int(round(m.x_c * w))
+    cv2.line(image, (0, y_top), (w, y_top), CYAN, 2, cv2.LINE_AA)
+    if m.h_reliable:
+        cv2.line(image, (0, y_bot), (w, y_bot), MAGENTA, 2, cv2.LINE_AA)
+    else:  # dashed: only a guess
+        for x in range(0, w, 20):
+            cv2.line(image, (x, y_bot), (x + 10, y_bot), MAGENTA, 2, cv2.LINE_AA)
+    cv2.line(image, (x_c, 0), (x_c, h), (0, 255, 255), 1, cv2.LINE_AA)
+    for i, part in enumerate(m.cut_parts):
+        draw_label(image, f"CUT: {part}", (10, h - 15 - 28 * i), RED)
