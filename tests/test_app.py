@@ -215,3 +215,14 @@ def test_photo_filename_and_verdict():
     assert C.photo_filename(3, t, None, fail=True) == "run03_141502_FAIL.jpg"
     assert verdict(True, None) == "PASS?" and verdict(True, True) == "PASS"
     assert verdict(True, False) == "FAIL" and verdict(False, True) == "FAIL"
+
+
+def test_draw_command_with_a_zero_speed_limit():
+    """--rotate-only sets control.max_lin = 0: drawing the command arrow must not divide by zero (2026-12-22)."""
+    import numpy as np
+    from photobot.overlay import draw_command
+    from photobot.types import Command
+    img = np.zeros((480, 640, 3), np.uint8)
+    draw_command(img, Command(0.0, 0.3, "turn"), 0.0, 0.4)
+    draw_command(img, Command(0.1, 0.0, "fwd"), 0.0, 0.0)
+    draw_command(img, Command(0.5, -2.0, "beyond the limits"), 0.12, 0.4)   # arrow stays inside the circle

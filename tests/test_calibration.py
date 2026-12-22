@@ -7,8 +7,9 @@ import cv2
 import numpy as np
 import pytest
 
-from photobot.calibration import (Calibration, Undistorter, board_points, calibrate, estimate_distance,
-                                  find_corners, load_calibration, save_calibration, with_distance)
+from photobot.calibration import (Calibration, Undistorter, board_points, calibrate, corner_spacing,
+                                  estimate_distance, find_corners, load_calibration, save_calibration,
+                                  with_distance)
 from photobot.types import Measurement
 
 W, H = 640, 480
@@ -173,3 +174,16 @@ def test_with_distance_only_when_trustworthy():
 def replace_h(m: Measurement, reliable: bool) -> Measurement:
     from dataclasses import replace
     return replace(m, h_reliable=reliable)
+
+
+def test_find_corners_on_a_far_board_with_small_squares():
+    """Regression (robot photos 2026-12-22): with ~10 px squares the old fixed 23 x 23 px refinement window let
+    corners jump onto their neighbours (RMS 4.1 px). The window now follows the square size."""
+    rvec, t = np.array([0.25, 0.3, 0.1]), np.array([-0.08, -0.05, 1.3])   # squares ~10 px
+    gray = render_board(rvec, t)
+    corners = find_corners(gray, COLS, ROWS)
+    assert corners is not None
+    expected, _ = cv2.projectPoints(board_points(COLS, ROWS, SQUARE_M), rvec, t, TRUE_K, None)
+    err = np.linalg.norm(expected.reshape(-1, 1, 2) - corners.reshape(1, -1, 2), axis=2).min(axis=1)
+    assert err.max() < 0.5
+    assert corner_spacing(corners, COLS, ROWS) > 5       # no two corners on top of each other

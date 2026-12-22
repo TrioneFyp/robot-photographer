@@ -55,11 +55,27 @@ def main() -> int:
     last_t, last_centre = 0.0, None
     window = "capture_calib_images (c = save, q = quit)"
 
+    print(f"camera: {cfg.camera.source}  ->  photos go to {out.relative_to(PROJECT_ROOT)}  (q in the window = quit)")
     with make_source(cfg, realtime=True) as source:
+        no_frame_since = time.monotonic()
+        warned = False
         while True:
             frame = source.read()
             if frame is None:
+                # No picture from the camera: still show a window (so the program is visibly running) and say why.
+                waited = time.monotonic() - no_frame_since
+                blank = np.zeros((cfg.camera.height, cfg.camera.width, 3), np.uint8)
+                draw_status(blank, ["NO FRAMES FROM THE CAMERA", f"waiting {waited:.0f} s",
+                                    "robot: is the Astra attached to WSL? (usbipd attach)", "q = quit"])
+                cv2.imshow(window, blank)
+                if waited > 3 and not warned:
+                    print("no frames from the camera for 3 s. Robot: in an ADMIN PowerShell run `usbipd list`, then "
+                          "`usbipd attach --wsl --busid <Astra busid>`; check with `lsusb | grep 2bc5` in Ubuntu.")
+                    warned = True
+                if (cv2.waitKey(1) & 0xFF) in (ord("q"), ord("Q")):
+                    break
                 continue
+            no_frame_since = time.monotonic()
             gray = cv2.cvtColor(frame.image, cv2.COLOR_BGR2GRAY)
             corners = find_corners(gray, args.cols, args.rows, fast=True)
             view = frame.image.copy()

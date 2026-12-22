@@ -91,6 +91,8 @@ class ControlConfig:
     search_timeout_s: float
     backup_speed: float
     confirm_frames: int
+    min_ang: float
+    min_lin: float
 
 
 @dataclass(frozen=True)
@@ -130,6 +132,8 @@ class SimConfig:
     min_detect_h_px: float
     max_time_s: float
     latency_steps: int
+    wheel_gain: float
+    wheel_deadzone_mm_s: float
 
 
 @dataclass(frozen=True)

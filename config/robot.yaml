@@ -4,12 +4,21 @@
 
 camera:
   source: openni2           # the Astra has no webcam interface; read through Orbbec's OpenNI2 inside WSL
+  calibration_file: calib/robot_cam.yaml   # Astra RGB, 31 photos, RMS 0.27 px (2026-12-22, runbook B3)
 
-# Eased framing for the robot camera (team decision 2026-12-22: the camera mount cannot be changed).
-# The camera sits at 34 cm and points slightly up, so people appear LOW in the picture: on the 3 m clip the
-# head top is at 0.32 but the feet at 0.985. Model from that clip: feet_y ~ 0.85 + 0.2 * h, so with the
-# laptop rules (target 0.65, 5 % bottom margin) the feet are ALWAYS "cut" and "good" can never happen.
-# Full reasoning and numbers: docs/DECISIONS.md, "Eased framing for the robot camera".
+# Framing for the robot camera (the camera mount cannot be changed). Floor runs C2 (2026-12-22) showed the
+# mounted Astra points almost LEVEL (~2 deg up, not the 18 deg estimated from the old clip): people appear HIGH
+# in the picture with floor below them, and the HEAD is the part that gets cut (at h 0.55 the head top is at
+# 0.05, right on the margin -> "back up a little" / hold rocking). A smaller target keeps headroom.
+# History: docs/DECISIONS.md, "Eased framing for the robot camera" and "The real camera tilt".
 framing:
-  target_h: 0.55            # smaller person -> feet at ~0.96; feet stay uncut up to h ~ 0.64 (covers the whole +-10 % good band)
-  margin_bottom: 0.02       # feet need only ~10 px of floor under them; head and sides keep the 5 % margin
+  target_h: 0.45            # person ~3.4 m away: head top ~0.10, feet ~0.56; the whole +-10 % good band keeps the head inside the 5 % margin
+
+# The Kobuki's wheels do not move below ~12 mm/s and reach ~89 % of the commanded speed above that
+# (kobuki_check --speed-test 2026-12-22). Floor run C1 stood still for 50 s on 0.06 rad/s turn commands.
+# Evidence and simulator check: docs/DECISIONS.md, "Minimum speeds and search for the real wheels".
+control:
+  min_ang: 0.2              # rad/s = 23 mm/s per wheel, about twice the dead zone; overshoot < 2 deg with the 0.3 s delay
+  min_lin: 0.03             # m/s = 30 mm/s; still slow near a person
+  search_ang: 0.4           # rad/s commanded; the wheels really give ~0.26 rad/s, so a full turn takes ~24 s
+  search_timeout_s: 30.0    # one full turn at the real speed plus a margin (was 25 s: not a full turn at 0.3 commanded)

@@ -242,3 +242,18 @@ def test_close_sends_zero_several_times():
     s.tick()
     s.close()
     assert s.base.written[-5:] == [K.base_control(0, 0)] * 5
+
+
+def test_on_blocks_mode_refuses_unless_both_wheels_hang():
+    """Finding 2026-12-22: an A4 run was made with the robot standing on a table. In on-blocks mode (wheel-drop
+    and cliff stops off) the sink must not move a robot whose wheels touch something."""
+    blocks = dict(stop_on_wheel_drop=False, stop_on_cliff=False)
+    for drop, moves in [(0x00, False), (0x01, False), (0x02, False), (0x03, True)]:
+        clock = Clock()
+        s = KobukiSink(FakeBase(wheel_drop=drop), replace(KCFG, **blocks), armed=True, clock=clock,
+                       start_thread=False, on_blocks=True)
+        s.send(Command(0.0, 0.2))
+        s.tick()
+        assert (sent(s.base) != (0, 0)) == moves, drop
+        if not moves:
+            assert "touches" in s.fired[0]

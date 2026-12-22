@@ -92,3 +92,18 @@ def test_no_person_or_nan_means_stop():
     assert compute(Measurement(detected=False), R(), C).linear == 0.0
     cmd = compute(M(), R(size_err=math.nan), C)
     assert cmd.linear == 0.0 and cmd.angular == 0.0
+
+
+def test_small_commands_are_raised_to_the_minimum_and_zero_stays_zero():
+    """Robot 2026-12-22: the wheels ignore commands below ~12 mm/s, so a small but non-zero command is raised
+    to control.min_ang / min_lin; inside the dead-bands the command stays exactly zero."""
+    import dataclasses as dc
+    c = dc.replace(load_config().control, min_ang=0.2, min_lin=0.03)
+    small = compute(M(), R(x_err=0.04, size_err=-0.04), c)       # P-command would be ~0.064 rad/s, 0.036 m/s
+    assert small.angular == pytest.approx(-0.2) and small.linear >= 0.03
+    left = compute(M(), R(x_err=-0.04), c)
+    assert left.angular == pytest.approx(0.2)
+    still = compute(M(), R(x_err=0.01, size_err=0.01), c)          # inside both dead-bands
+    assert still.linear == 0.0 and still.angular == 0.0
+    big = compute(M(), R(x_err=0.5), c)                              # large errors: P-command, capped as before
+    assert big.angular == pytest.approx(-c.max_ang)

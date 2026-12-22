@@ -33,6 +33,9 @@ def compute(m: Measurement, r: FramingResult, control_cfg) -> Command:
     6. h unreliable (feet hidden / below the picture) -> never forward: the true size is unknown
     7. (addition) head or feet cut but size looks fine -> back up slowly (-backup_speed / 2), matching the
        advice "back up a little"; otherwise the robot would stop with the feet cut and never reach "good".
+    8. (addition, robot 2026-12-22) a non-zero command smaller than min_ang / min_lin is raised to it: the
+       Kobuki's wheels do not move below ~12 mm/s, so a small P-command left the robot standing with a small
+       error for ever. Zero stays zero (dead-bands decide when to stop); caps still apply afterwards.
     """
     c = control_cfg
     if not m.detected or not (math.isfinite(r.x_err) and math.isfinite(r.size_err)):
@@ -62,6 +65,10 @@ def compute(m: Measurement, r: FramingResult, control_cfg) -> Command:
         if cut & (HEAD_PARTS | BOTTOM_PARTS) and linear >= 0 and abs(r.x_err) <= c.turn_first_threshold:
             linear = -c.backup_speed / 2
             reasons.append("cut: back up a little")
+    if angular and abs(angular) < c.min_ang:
+        angular = math.copysign(min(c.min_ang, c.max_ang), angular)
+    if linear and abs(linear) < c.min_lin:
+        linear = math.copysign(c.min_lin, linear)
     if linear > 0:
         reasons.append("forward")
     elif linear < 0 and not any("back up" in x for x in reasons):

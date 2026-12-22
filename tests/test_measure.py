@@ -256,40 +256,38 @@ def test_smoother_rejects_bad_alpha(bad):
         Smoother(bad)
 
 
-# --- eased bottom rule for the robot camera (config/robot.yaml) --------------------------------------
+# --- robot camera framing (config/robot.yaml) ---------------------------------------------------------
 
 def robot_view_person(h: float) -> np.ndarray:
-    """A person as the robot camera sees them, from the 3 m clip model: everything shrinks towards the row at
-    camera height (y = 0.852), feet 20 % of h below it, head top 80 % above (1.7 m person, camera 0.34 m)."""
-    horizon = 0.852
+    """A person as the mounted robot camera sees them (floor runs C2, 2026-12-22: camera ~2 deg up, calibrated):
+    everything shrinks towards the row at camera height (y = 0.472), feet 20 % of h below it, head top 80 %
+    above (1.7 m person, camera 0.34 m). Check against the log of sessions/c2/run02: h 0.52 -> head top 0.06,
+    feet 0.586; this model gives 0.056 and 0.576."""
+    horizon = 0.472
     y_top, feet = horizon - 0.8 * h, horizon + 0.2 * h
     ruler = 0.10 * h                                        # nose-to-shoulder ~ 10 % of body height
     nose = y_top + ROBOT.head_top_k * ruler
     return person(nose=nose, shoulders=nose + ruler, hips=y_top + 0.48 * h, feet=feet)
 
 
-def test_robot_config_eases_only_the_bottom():
-    assert ROBOT.margin_bottom < CFG.margin_bottom
+def test_robot_config_keeps_the_margins_and_a_smaller_target():
     assert ROBOT.margin == CFG.margin                       # head and sides keep their margin
-    assert ROBOT.target_h < CFG.target_h
+    assert ROBOT.target_h < CFG.target_h                    # smaller person -> headroom with the level camera
 
 
-def test_robot_person_at_target_size_has_uncut_feet():
-    p = lm(robot_view_person(ROBOT.target_h))               # feet at 0.852 + 0.2 * 0.55 = 0.962
-    assert measure(p, ROBOT).n_cut == 0
-    assert set(measure(p, CFG).cut_parts) == {"left foot", "right foot"}   # laptop rules would say "cut"
+def test_robot_person_at_target_size_is_not_cut():
+    assert measure(lm(robot_view_person(ROBOT.target_h)), ROBOT).n_cut == 0
 
 
-def test_robot_feet_uncut_across_the_whole_good_size_band():
+def test_robot_head_stays_inside_across_the_whole_good_size_band():
     # "good" allows |size error| < good_size_tol, so the largest good person is target * (1 + tol).
     biggest_good = ROBOT.target_h * (1 + ROBOT.good_size_tol)
     assert measure(lm(robot_view_person(biggest_good)), ROBOT).n_cut == 0
 
 
-def test_robot_clip_size_still_cuts_feet():
-    # The clip itself (h = 0.66, feet 0.985) is still too big for the robot rules: the robot must back up.
-    m = measure(lm(robot_view_person(0.663)), ROBOT)
-    assert set(m.cut_parts) == {"left foot", "right foot"}
+def test_robot_old_target_size_cuts_the_head():
+    # C2: at the old target h 0.55 the head top sat on the 5 % margin -> "back up a little" / hold rocking.
+    assert "head top" in measure(lm(robot_view_person(0.60)), ROBOT).cut_parts
 
 
 # --- facing ratio (shoulder width / torso height, pixels) -------------------------------------------

@@ -67,7 +67,11 @@ class KobukiSink:
     `close()` always ends with several zero commands."""
 
     def __init__(self, base, kobuki_cfg, armed: bool, clock: Callable[[], float] = time.monotonic,
-                 start_thread: bool = True) -> None:
+                 start_thread: bool = True, on_blocks: bool = False) -> None:
+        """on_blocks: test mode for a robot on a box. The wheel-drop / cliff stops are expected to be off then
+        (scripts do that), and this sink REFUSES to move unless BOTH wheels really hang in the air: a robot
+        standing on a table or the floor in this mode gets zero (finding 2026-12-22: a run on a table)."""
+        self.on_blocks = on_blocks
         if not armed:
             raise PermissionError("KobukiSink moves the real robot: start the program with --armed "
                                   "(and only after the team has confirmed a clear area or blocks)")
@@ -107,6 +111,8 @@ class KobukiSink:
         if self.base.feedback_age() > k.feedback_timeout_s:
             return Command.stop("no feedback"), ["no data from the base"]
         s = self.base.sensors
+        if self.on_blocks and (s is None or (s.wheel_drop & 0x03) != 0x03):
+            return Command.stop("not on blocks"), ["on-blocks mode but a wheel touches something"]
         if s is not None and k.stop_on_wheel_drop and s.wheel_drop:
             return Command.stop("wheel drop"), ["wheel drop (robot lifted?)"]
         if s is not None and lin > 0 and ((k.stop_on_bumper and s.bumper) or (k.stop_on_cliff and s.cliff)):
@@ -146,7 +152,7 @@ class KobukiSink:
         self.output = Command.stop("closed")
 
 
-def make_sink(name: str, cfg, armed: bool = False):
+def make_sink(name: str, cfg, armed: bool = False, on_blocks: bool = False):
     """'print' (default, dry run) or 'kobuki' (the real base; needs armed=True). Returns an object with
     send(cmd) and close(). For 'kobuki' it also opens the serial port and closes it with the sink."""
     if name == "print":
@@ -163,7 +169,7 @@ def make_sink(name: str, cfg, armed: bool = False):
             base.close()
             raise ConnectionError(f"no data from the Kobuki on {cfg.kobuki.port}: is it switched on and attached "
                                   "to WSL (usbipd attach)?")
-        sink = KobukiSink(base, cfg.kobuki, armed=True)
+        sink = KobukiSink(base, cfg.kobuki, armed=True, on_blocks=on_blocks)
         original_close = sink.close
 
         def close_both() -> None:

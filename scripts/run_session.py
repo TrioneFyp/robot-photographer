@@ -8,6 +8,8 @@ Usage (from the project folder):
     python scripts/run_session.py --session floor1 --robot --sink kobuki --armed
         # DRIVES THE ROBOT. Only after the team has confirmed in the chat that the robot is on the floor in a
         # clear area (or on blocks). You also type "yes" in the terminal. SPACE in the window = e-stop.
+    ... --on-blocks          # robot on a box, wheels in the air (runbook A4): the Kobuki sink's wheel-drop and
+                             # cliff stops are switched off (hanging wheels are expected); everything else stays on
     ... --rotate-only        # Phase 11 step 1: no forward/back motion (max_lin = 0), turning only
     ... --k-ang 0.6 --k-lin 0.7   # try other gains without editing the config (recorded in meta.json)
 
@@ -49,6 +51,8 @@ def main() -> int:
     parser.add_argument("--sink", choices=["print", "kobuki"], default="print",
                         help="print = dry run (default); kobuki = drive the real base (needs --armed)")
     parser.add_argument("--armed", action="store_true", help="allow --sink kobuki to move the robot")
+    parser.add_argument("--on-blocks", action="store_true",
+                        help="with --sink kobuki: wheels in the air, so no wheel-drop / cliff stop")
     parser.add_argument("--rotate-only", action="store_true", help="no forward/back motion (control.max_lin = 0)")
     parser.add_argument("--k-ang", type=float, help="override control.k_ang for this session")
     parser.add_argument("--k-lin", type=float, help="override control.k_lin for this session")
@@ -66,11 +70,19 @@ def main() -> int:
         if args.file is not None:
             print("--sink kobuki with --file makes no sense (the robot would react to a recording)")
             return 2
-        if input("Robot on the floor in a CLEAR area (or on blocks), someone ready at SPACE? Type yes: ") != "yes":
+        question = ("Robot on a box with BOTH wheels in the air, nobody touching them? Type yes: " if args.on_blocks
+                    else "Robot on the floor in a CLEAR area, someone ready at SPACE? Type yes: ")
+        if input(question) != "yes":
             print("not confirmed: nothing sent")
             return 2
 
+    if args.on_blocks and args.sink != "kobuki":
+        print("--on-blocks only makes sense with --sink kobuki --armed")
+        return 2
     cfg = load_config(DEFAULT_CONFIG_PATH, ROBOT_CONFIG_PATH if args.robot else None)
+    if args.on_blocks:   # test mode only: hanging wheels and "no floor" are expected on a box
+        cfg = dataclasses.replace(cfg, kobuki=dataclasses.replace(cfg.kobuki, stop_on_wheel_drop=False,
+                                                                  stop_on_cliff=False))
     control = cfg.control
     if args.rotate_only:
         control = dataclasses.replace(control, max_lin=0.0)    # the safety gate caps linear to 0
@@ -99,11 +111,12 @@ def main() -> int:
                     answers[key] = reply
         return dict(answers)
 
-    sink = make_sink(args.sink, cfg, armed=args.armed)
+    sink = make_sink(args.sink, cfg, armed=args.armed, on_blocks=args.on_blocks)
     app = PhotoApp(cfg, sink, session_dir, calib=calib, project_root=PROJECT_ROOT, source_name=source_name,
                    sink_name=args.sink, armed=args.armed)
     print(f"session {session_dir}  |  {'DRY RUN (printed only)' if args.sink == 'print' else 'ARMED: driving the Kobuki'}"
-          + ("  |  ROTATE ONLY" if args.rotate_only else ""))
+          + ("  |  ROTATE ONLY" if args.rotate_only else "")
+          + ("  |  ON BLOCKS: wheel-drop and cliff stops OFF" if args.on_blocks else ""))
     try:
         source = make_source(cfg, file_path=args.file, realtime=True)
         with source, PoseDetector(cfg.pose, cfg.resolve_path(cfg.pose.model_path)) as detector:

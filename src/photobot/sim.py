@@ -156,6 +156,19 @@ class Simulation:
         pts[:, 3] = np.where(inside, 0.95, 0.1)
         return Landmarks(points=pts, detected=True)
 
+    def wheels(self, cmd: Command) -> tuple[float, float]:
+        """The motion the real wheels make for a command: each wheel reaches gain * commanded - deadzone
+        (measured with kobuki_check --speed-test), so very small commands do not move the robot at all."""
+        sc, b = self.cfg.sim, self.cfg.kobuki.wheelbase_m
+
+        def wheel(speed: float) -> float:   # m/s
+            real_mm = sc.wheel_gain * abs(speed) * 1000.0 - sc.wheel_deadzone_mm_s
+            return math.copysign(max(0.0, real_mm) / 1000.0, speed)
+
+        left = wheel(cmd.linear - cmd.angular * b / 2)
+        right = wheel(cmd.linear + cmd.angular * b / 2)
+        return (left + right) / 2, (right - left) / b
+
     def step(self) -> Step:
         cfg, dt = self.cfg, self.cfg.sim.dt_s
         aspect = cfg.camera.width / cfg.camera.height
@@ -164,10 +177,11 @@ class Simulation:
         safe, fired = self.gate.filter(d.command, d.info.state, frame_age_s=0.0, missing_s=self.sm.missing_s(self.t))
         self.pending.append(safe)
         acting = self.pending.pop(0)          # with latency, an older command moves the robot this step
+        v, w = self.wheels(acting)
         p = self.pose
-        p.x += acting.linear * math.cos(p.theta) * dt
-        p.y += acting.linear * math.sin(p.theta) * dt
-        p.theta += acting.angular * dt
+        p.x += v * math.cos(p.theta) * dt
+        p.y += v * math.sin(p.theta) * dt
+        p.theta += w * dt
         step = Step(self.t, Pose(p.x, p.y, p.theta), d.info.state, m.detected, d.framing.score, m.h, m.x_c,
                     safe, fired)
         self.t += dt

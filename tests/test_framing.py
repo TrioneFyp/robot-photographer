@@ -206,8 +206,8 @@ def test_center_mode_targets_the_middle():
 def test_robot_target_size_is_good_with_robot_config():
     from photobot.config import DEFAULT_CONFIG_PATH, ROBOT_CONFIG_PATH
     robot = load_config(DEFAULT_CONFIG_PATH, ROBOT_CONFIG_PATH).framing
-    assert score_once(M(h=0.55), robot).good                 # 0.55 = robot target
-    assert score_once(M(h=0.55), CFG).advice == F.MOVE_CLOSER   # the laptop target is 0.65
+    assert score_once(M(h=robot.target_h), robot).good       # 0.45 = robot target (level camera, C2)
+    assert score_once(M(h=robot.target_h), CFG).advice == F.MOVE_CLOSER   # the laptop target is 0.65
 
 
 # --- facing the camera -----------------------------------------------------------------------------

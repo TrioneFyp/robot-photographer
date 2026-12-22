@@ -13,7 +13,9 @@
 #      Why Orbbec's build: Ubuntu's own libopenni2 does not recognise Orbbec cameras (vendor id 2bc5).
 #   3. Installs ONE udev rule (copied from Orbbec's 56-orbbec-usb.rules) so programs can open the Astra
 #      without sudo.
-#   4. Creates a Python environment ~/photobot-venv with the project's packages (requirements.txt). It lives in
+#   4. Adds the user to the `dialout` group, so the program may open the Kobuki base's USB serial port
+#      (/dev/ttyUSB0 belongs to root:dialout). Takes effect after `wsl --shutdown` (Phase 9).
+#   5. Creates a Python environment ~/photobot-venv with the project's packages (requirements.txt). It lives in
 #      the Linux file system because a venv on /mnt/c is very slow. OpenNI2 is called through our own ctypes
 #      wrapper (src/photobot/openni2_camera.py); the old `primesense` bindings crashed, see docs/DECISIONS.md.
 # Nothing outside Ubuntu is changed.
@@ -29,12 +31,12 @@ PROJECT_DIR=$(cd "$(dirname "$0")/../.." && pwd)
 as_user() { sudo -u "$SUDO_USER" -H "$@"; }
 
 # --- 1. Ubuntu packages -------------------------------------------------------------------------------
-echo "== 1/4 Installing Ubuntu packages"
+echo "== 1/5 Installing Ubuntu packages"
 apt-get update -qq
 apt-get install -y -qq python3-venv libusb-1.0-0 libgles2 libsm6 libice6 curl ca-certificates
 
 # --- 2. Orbbec OpenNI2 runtime ------------------------------------------------------------------------
-echo "== 2/4 Downloading Orbbec OpenNI2 runtime (x64) to $USER_HOME/orbbec_openni2"
+echo "== 2/5 Downloading Orbbec OpenNI2 runtime (x64) to $USER_HOME/orbbec_openni2"
 COMMIT=210f530144314da7c70072215bacba12130d9b20   # orbbec/ros_astra_camera main, 2025-06-05
 BASE="https://raw.githubusercontent.com/orbbec/ros_astra_camera/$COMMIT/include/openni2_redist/x64"
 DEST="$USER_HOME/orbbec_openni2"
@@ -56,7 +58,7 @@ done
 echo "   all files downloaded and checksums OK"
 
 # --- 3. udev rule (USB permission) --------------------------------------------------------------------
-echo "== 3/4 Installing USB permission rule for the Astra (2bc5:0401)"
+echo "== 3/5 Installing USB permission rule for the Astra (2bc5:0401)"
 RULE=/etc/udev/rules.d/56-orbbec-astra.rules
 # Copied from line 1 of orbbec/ros_astra_camera/56-orbbec-usb.rules (Apache-2.0).
 echo 'SUBSYSTEM=="usb", ATTR{idProduct}=="0401", ATTR{idVendor}=="2bc5", MODE:="0666", OWNER:="root", GROUP:="video", SYMLINK+="astra"' > "$RULE"
@@ -73,15 +75,20 @@ for d in /sys/bus/usb/devices/*; do
     fi
 done
 
-# --- 4. Python environment ----------------------------------------------------------------------------
-echo "== 4/4 Creating Python environment $USER_HOME/photobot-venv"
+# --- 4. Serial port permission for the Kobuki base ------------------------------------------------------
+echo "== 4/5 Allowing $SUDO_USER to open the Kobuki's serial port (group dialout)"
+usermod -aG dialout "$SUDO_USER"
+echo "   done; it takes effect after: wsl --shutdown (in PowerShell), then re-attach both USB devices"
+
+# --- 5. Python environment ----------------------------------------------------------------------------
+echo "== 5/5 Creating Python environment $USER_HOME/photobot-venv"
 as_user python3 -m venv "$USER_HOME/photobot-venv"
 as_user "$USER_HOME/photobot-venv/bin/pip" install -q --upgrade pip
 # Only one OpenCV package may be installed; mediapipe brings opencv-contrib-python, so remove the headless one
 # that an earlier version of this script installed.
 as_user "$USER_HOME/photobot-venv/bin/pip" uninstall -y -q opencv-python-headless 2>/dev/null || true
 as_user "$USER_HOME/photobot-venv/bin/pip" install -q -r "$PROJECT_DIR/requirements.txt"
-as_user "$USER_HOME/photobot-venv/bin/python" -c "import numpy, cv2, mediapipe; print('   numpy', numpy.__version__, ', OpenCV', cv2.__version__, ', MediaPipe', mediapipe.__version__, 'import OK')"
+as_user "$USER_HOME/photobot-venv/bin/python" -c "import numpy, cv2, mediapipe, serial; print('   numpy', numpy.__version__, ', OpenCV', cv2.__version__, ', MediaPipe', mediapipe.__version__, 'import OK')"
 
 echo
 echo "Setup finished. Next: ~/photobot-venv/bin/python scripts/wsl/astra_color_test.py"

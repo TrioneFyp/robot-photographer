@@ -64,6 +64,18 @@ def board_points(cols: int, rows: int, square_m: float) -> np.ndarray:
     return pts
 
 
+MIN_SQUARE_PX = 6.0   # a board whose squares are smaller than this in the photo is too far away to use
+
+
+def corner_spacing(corners: np.ndarray, cols: int, rows: int) -> float:
+    """(Own code, not from the tutorial.) Smallest distance (px) between neighbouring corners along a row or a
+    column. Corners are in OpenCV order: row by row, `cols` per row."""
+    grid = corners.reshape(rows, cols, 2)
+    along = np.linalg.norm(np.diff(grid, axis=1), axis=2)
+    down = np.linalg.norm(np.diff(grid, axis=0), axis=2)
+    return float(min(along.min(), down.min()))
+
+
 def find_corners(gray: np.ndarray, cols: int, rows: int, fast: bool = False) -> Optional[np.ndarray]:
     """Inner chessboard corners in pixels (N x 1 x 2, sub-pixel accurate), or None if the FULL board is not found.
 
@@ -78,7 +90,18 @@ def find_corners(gray: np.ndarray, cols: int, rows: int, fast: bool = False) -> 
     corners = corners.reshape(-1, 1, 2)   # OpenCV 5 returns N x 2, OpenCV 4 returned N x 1 x 2: use one shape
     if fast:
         return corners
-    return cv2.cornerSubPix(gray, corners, (11, 11), (-1, -1), SUBPIX_CRITERIA).reshape(-1, 1, 2)
+    # The tutorial's fixed (11, 11) search window is 23 x 23 px. On a far board the squares are only ~10 px, so
+    # the window reaches the next corner and corners jumped onto their neighbours (robot photos 2026-12-22:
+    # RMS 4.1 px). So: the window is sized from the smallest corner spacing in this photo, and a photo whose
+    # refinement still moves a corner by more than a quarter of a square is rejected.
+    spacing = corner_spacing(corners, cols, rows)
+    if spacing < MIN_SQUARE_PX:
+        return None                       # squares too small to locate the corners reliably
+    half = int(max(2, min(11, round(0.4 * spacing))))
+    refined = cv2.cornerSubPix(gray, corners.copy(), (half, half), (-1, -1), SUBPIX_CRITERIA).reshape(-1, 1, 2)
+    if np.max(np.linalg.norm(refined - corners, axis=2)) > 0.25 * spacing:
+        return None
+    return refined
 # --- end ---
 
 

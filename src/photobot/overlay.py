@@ -151,8 +151,12 @@ def draw_command(image: np.ndarray, cmd: Command, max_lin: float, max_ang: float
     if cmd.linear == 0 and cmd.angular == 0:
         cv2.circle(image, (cx, cy), 18, (0, 0, 255), -1)
     else:
-        dx = int(-cmd.angular / max_ang * r)          # + angular = turn LEFT = arrow to the left
-        dy = int(-cmd.linear / max_lin * r)           # + linear = forward = arrow up
+        def part(value: float, limit: float) -> int:   # value as a fraction of its limit, in pixels (-r..r)
+            if limit <= 0:                             # e.g. --rotate-only sets max_lin = 0 (crashed on 2026-12-22)
+                return 0
+            return int(max(-1.0, min(1.0, value / limit)) * r)
+        dx = -part(cmd.angular, max_ang)               # + angular = turn LEFT = arrow to the left
+        dy = -part(cmd.linear, max_lin)                # + linear = forward = arrow up
         cv2.arrowedLine(image, (cx, cy), (cx + dx, cy + dy), (0, 255, 255), 6, tipLength=0.3)
     text = describe_command(cmd)
     draw_label(image, text, (cx - 7 * len(text) // 2 - 10, h - 8))
