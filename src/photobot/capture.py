@@ -6,9 +6,10 @@ added in Phase 7.
 Current rule (team choice 2026-12-17; the robot does not drive yet):
   1. Wait for a person. The 30 s clock (capture.timeout_s) starts at the FIRST detection.
   2. "Good" frame = the whole body is inside the picture and clearly visible (whole_body_visible) AND it looks
-     like a person standing upright with the whole head in the picture (standing_upright). The second check
-     was added after live test 1: someone sitting close to the camera, hugging their knees, passed the first
-     check because MediaPipe confidently placed all points (wrongly) inside the picture.
+     like a person standing upright with the whole head in the picture (standing_upright) AND the person faces
+     the camera (facing_camera). The second check was added after live test 1: someone sitting close to the
+     camera, hugging their knees, passed the first check because MediaPipe confidently placed all points
+     (wrongly) inside the picture. The third was a team request (2026-12-22): no photos of people side-on.
   3. After framing.good_frames good frames in a row (~1 s), wait capture.settle_s more (still good) -> SHOOT.
      Any non-good frame resets the count, so a passing moment cannot trigger the photo.
   4. If 30 s pass without that -> TIMEOUT: the caller saves the best frame seen (body_score), marked "timeout".
@@ -27,6 +28,7 @@ import cv2
 import numpy as np
 
 from photobot import types as T
+from photobot.measure import facing_ratio
 from photobot.types import Landmarks
 
 # Head to feet: if all of these are visible and inside the image, the whole body is in the picture.
@@ -75,6 +77,14 @@ def standing_upright(landmarks: Landmarks, min_leg_torso_ratio: float, head_top_
     return nose - head_top_k * (shoulders - nose) >= 0.0
 
 
+def facing_camera(landmarks: Landmarks, facing_min_ratio: float, aspect: float) -> bool:
+    """True if the person faces the camera: signed shoulder width / torso height >= facing_min_ratio.
+
+    Same rule as the framing score (measure.facing_ratio): front-on ~0.61, side-on ~0, back turned < 0.
+    """
+    return landmarks.detected and facing_ratio(landmarks, aspect) >= facing_min_ratio
+
+
 def body_score(landmarks: Landmarks, min_visibility: float) -> float:
     """How complete the body is: number of good required points (0..7) + mean visibility (0..1) as tie-break.
 
@@ -98,13 +108,15 @@ class PhotoTrigger:
     """Decides when to take the photo. Feed it every frame's landmarks with the frame time (seconds)."""
 
     def __init__(self, good_frames: int, settle_s: float, timeout_s: float, min_visibility: float,
-                 min_leg_torso_ratio: float, head_top_k: float) -> None:
+                 min_leg_torso_ratio: float, head_top_k: float, facing_min_ratio: float, aspect: float) -> None:
         self.good_frames = good_frames
         self.settle_s = settle_s
         self.timeout_s = timeout_s
         self.min_visibility = min_visibility
         self.min_leg_torso_ratio = min_leg_torso_ratio
         self.head_top_k = head_top_k
+        self.facing_min_ratio = facing_min_ratio
+        self.aspect = aspect                   # image width / height, for the facing ratio
         self.t_first_detection: Optional[float] = None
         self.streak = 0                    # good frames in a row
         self._t_ready: Optional[float] = None
@@ -137,15 +149,20 @@ class PhotoTrigger:
         return status
 
     def is_good(self, landmarks: Landmarks) -> bool:
-        """A frame that may count towards the photo: whole body visible AND standing upright."""
+        """A frame that may count towards the photo: whole body visible AND standing upright AND facing us."""
         return (whole_body_visible(landmarks, self.min_visibility)
-                and standing_upright(landmarks, self.min_leg_torso_ratio, self.head_top_k))
+                and standing_upright(landmarks, self.min_leg_torso_ratio, self.head_top_k)
+                and self.is_facing(landmarks))
+
+    def is_facing(self, landmarks: Landmarks) -> bool:
+        return facing_camera(landmarks, self.facing_min_ratio, self.aspect)
 
     @classmethod
     def from_config(cls, cfg) -> "PhotoTrigger":
         return cls(good_frames=cfg.framing.good_frames, settle_s=cfg.capture.settle_s,
                    timeout_s=cfg.capture.timeout_s, min_visibility=cfg.framing.min_visibility,
-                   min_leg_torso_ratio=cfg.framing.min_leg_torso_ratio, head_top_k=cfg.framing.head_top_k)
+                   min_leg_torso_ratio=cfg.framing.min_leg_torso_ratio, head_top_k=cfg.framing.head_top_k,
+                   facing_min_ratio=cfg.framing.facing_min_ratio, aspect=cfg.camera.width / cfg.camera.height)
 
     def time_left(self, t: float) -> Optional[float]:
         """Seconds until the timeout, or None before the first detection."""

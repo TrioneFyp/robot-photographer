@@ -76,6 +76,8 @@ class Measurement:
     h_reliable:    False when the bottom of the body is cut or hidden: h is then only a guess (too small).
     x_c:           body centre: mean x of shoulders and hips.
     n_cut:         number of cut-off parts; cut_parts names them (for the overlay and the log).
+    facing_ratio:  shoulder width / torso height in pixels, SIGNED (measure.facing_ratio): about +0.6 facing the
+                   camera, near 0 turned sideways, negative with the back to the camera.
     distance_m:    rough distance to the person, filled in from Phase 5; None until then.
     """
 
@@ -88,4 +90,29 @@ class Measurement:
     cut_parts: tuple[str, ...] = ()
     h_reliable: bool = False
     reject_reason: str = ""
+    facing_ratio: float = 0.0
     distance_m: float | None = None
+
+
+@dataclass(frozen=True)
+class FramingResult:
+    """How well the person is framed in one frame, and what to do about it (Phase 4).
+
+    score:       weighted badness, lower is better (0 = perfect); inf when nobody is in view.
+    size_err:    (h - h_target) / h_target: negative = too small (too far), positive = too big (too close).
+    x_err:       x_c - x_target (fraction of the image width): negative = person LEFT of where they should be.
+    x_target:    where the body centre should be: the locked third line (1/3 or 2/3) or 0.5 for "center".
+    n_cut:       number of cut-off parts (from the Measurement).
+    good:        size, position and cuts all within tolerance on THIS frame.
+    good_streak: good frames in a row, including this one (0 after any bad frame).
+    advice:      what the ROBOT should do next, in words (also shown on screen).
+    """
+
+    score: float
+    size_err: float
+    x_err: float
+    x_target: float
+    n_cut: int
+    good: bool
+    good_streak: int
+    advice: str

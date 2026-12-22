@@ -10,7 +10,8 @@ import cv2
 import numpy as np
 
 from photobot import types as T
-from photobot.types import Landmarks, Measurement
+from photobot.framing import target_height
+from photobot.types import FramingResult, Landmarks, Measurement
 
 # Lines of the stick figure (pairs of landmark indices). Face: only eyes-nose-ears, to keep it readable.
 SKELETON = [
@@ -83,7 +84,7 @@ def draw_measurement(image: np.ndarray, m: Measurement) -> None:
     h, w = image.shape[:2]
     if not m.detected:
         if m.reject_reason:
-            draw_label(image, f"REJECTED: {m.reject_reason}", (10, h - 15), RED)
+            draw_label(image, f"REJECTED: {m.reject_reason}", (10, h - 60), RED)
         return
     y_top, y_bot, x_c = int(round(m.y_top * h)), int(round(m.y_bottom * h)), int(round(m.x_c * w))
     cv2.line(image, (0, y_top), (w, y_top), CYAN, 2, cv2.LINE_AA)
@@ -94,4 +95,37 @@ def draw_measurement(image: np.ndarray, m: Measurement) -> None:
             cv2.line(image, (x, y_bot), (x + 10, y_bot), MAGENTA, 2, cv2.LINE_AA)
     cv2.line(image, (x_c, 0), (x_c, h), (0, 255, 255), 1, cv2.LINE_AA)
     for i, part in enumerate(m.cut_parts):
-        draw_label(image, f"CUT: {part}", (10, h - 15 - 28 * i), RED)
+        draw_label(image, f"CUT: {part}", (10, h - 60 - 28 * i), RED)   # above the advice line
+
+
+GREY = (160, 160, 160)
+GREEN = (0, 200, 0)
+ORANGE = (0, 165, 255)
+
+
+def draw_framing(image: np.ndarray, m: Measurement, r: FramingResult, framing_cfg) -> None:
+    """Phase 4 view: the two third lines (grey), the target box (where the body should end up: green when the
+    framing is good, orange otherwise), and the advice in large text at the bottom-right.
+
+    The target box is centred on the target x, as tall as the target
+    height and placed at the person's current height in the picture (the robot cannot move people up or
+    down); its width is only a guide (about 0.3 x the height, like a standing body).
+    """
+    H, W = image.shape[:2]
+    for third in (1 / 3, 2 / 3):
+        x = int(round(third * W))
+        cv2.line(image, (x, 0), (x, H), GREY, 1, cv2.LINE_AA)
+    if m.detected and not np.isnan(r.x_target):
+        h_t = target_height(framing_cfg)
+        mid_y = (m.y_top + m.y_bottom) / 2
+        half_w = 0.15 * h_t * H / W                   # half of 0.3 x height, in fractions of the width
+        p1 = (int(round((r.x_target - half_w) * W)), int(round((mid_y - h_t / 2) * H)))
+        p2 = (int(round((r.x_target + half_w) * W)), int(round((mid_y + h_t / 2) * H)))
+        cv2.rectangle(image, p1, p2, GREEN if r.good else ORANGE, 2, cv2.LINE_AA)
+
+    scale = 0.9                                       # shrink long advice until it fits the width
+    while scale > 0.4 and cv2.getTextSize(r.advice, cv2.FONT_HERSHEY_SIMPLEX, scale, 2)[0][0] > W - 30:
+        scale -= 0.1
+    (tw, _), _ = cv2.getTextSize(r.advice, cv2.FONT_HERSHEY_SIMPLEX, scale, 2)
+    draw_label(image, r.advice, (W - tw - 15, H - 20), GREEN if r.good else (255, 255, 255),
+               scale=scale, thickness=2)

@@ -104,8 +104,25 @@ def test_upper_body_mode_uses_hips():
 def test_upper_body_mode_hip_cut():
     p = person(nose=0.3, shoulders=0.55, hips=0.97, feet=1.6)
     m = measure(lm(p), UPPER)
-    assert set(m.cut_parts) == {"left hip", "right hip"}
-    assert not m.h_reliable
+    assert set(m.cut_parts) == {"left hip", "right hip"}   # within the 5 % margin: bad framing ...
+    assert m.h_reliable                                      # ... but still inside the picture: measured fine
+    p = person(nose=0.3, shoulders=0.55, hips=1.05, feet=1.6)
+    assert not measure(lm(p), UPPER).h_reliable              # below the picture: h is only a lower bound
+
+
+def test_feet_in_margin_are_cut_but_still_measured():
+    # Phase 5 finding: on the 3 m clip the feet are at 0.985 - inside the picture, inside the bottom margin.
+    # They count as "cut" for framing, but h is a real measurement (so the distance can be estimated).
+    m = measure(lm(person(feet=0.985)), CFG)
+    assert set(m.cut_parts) == {"left foot", "right foot"}
+    assert m.h_reliable
+
+
+def test_one_foot_below_the_picture_makes_h_unreliable():
+    p = person()
+    p[[T.RIGHT_ANKLE, T.RIGHT_HEEL, T.RIGHT_FOOT_INDEX], 1] = 1.04   # predicted below the bottom edge
+    p[[T.RIGHT_ANKLE, T.RIGHT_HEEL, T.RIGHT_FOOT_INDEX], 3] = 0.2
+    assert not measure(lm(p), CFG).h_reliable
 
 
 # --- details ----------------------------------------------------------------------------------------
@@ -273,3 +290,51 @@ def test_robot_clip_size_still_cuts_feet():
     # The clip itself (h = 0.66, feet 0.985) is still too big for the robot rules: the robot must back up.
     m = measure(lm(robot_view_person(0.663)), ROBOT)
     assert set(m.cut_parts) == {"left foot", "right foot"}
+
+
+# --- facing ratio (shoulder width / torso height, pixels) -------------------------------------------
+
+ASPECT = 640 / 480
+
+
+def sideways_person(far_shoulder_vis: float = 0.9) -> np.ndarray:
+    """Side-on: both shoulders (and hips) at almost the same x; the far side may be hidden."""
+    p = person(half_width=0.005)
+    p[[T.LEFT_SHOULDER, T.LEFT_HIP], 3] = far_shoulder_vis
+    return p
+
+
+def test_facing_ratio_front_on():
+    # half_width 0.05 -> shoulders 0.10 apart * 4/3 = 0.133 px-units; torso 0.20 -> ratio 0.667
+    assert measure(lm(person()), CFG).facing_ratio == pytest.approx(0.1 * ASPECT / 0.2)
+
+
+def test_facing_ratio_is_independent_of_distance():
+    near = measure(lm(person(nose=0.10, shoulders=0.20, hips=0.60, feet=0.94, half_width=0.10)), CFG)
+    far = measure(lm(person(nose=0.40, shoulders=0.45, hips=0.55, feet=0.70, half_width=0.025)), CFG)
+    assert near.facing_ratio == pytest.approx(far.facing_ratio)
+
+
+def test_facing_ratio_sideways_and_back_turned():
+    assert abs(measure(lm(sideways_person()), CFG).facing_ratio) < CFG.facing_min_ratio
+    back = person()
+    back[[T.LEFT_SHOULDER, T.RIGHT_SHOULDER], 0] = back[[T.RIGHT_SHOULDER, T.LEFT_SHOULDER], 0]  # swap sides
+    assert measure(lm(back), CFG).facing_ratio < 0
+
+
+def test_sideways_hidden_far_shoulder_is_not_cut_and_not_rejected():
+    # The far shoulder is hidden BEHIND the body: the person is still there and nothing is cut off.
+    m = measure(lm(sideways_person(far_shoulder_vis=0.1)), CFG)
+    assert m.detected
+    assert "left shoulder" not in m.cut_parts and m.n_cut == 0
+
+
+def test_front_on_hidden_shoulder_is_still_cut():
+    p = person()
+    p[T.LEFT_SHOULDER, 3] = 0.1
+    assert not measure(lm(p), CFG).detected                   # facing: both shoulders must be visible
+
+
+def test_aspect_changes_ratio():
+    wide = measure(lm(person()), CFG, aspect=16 / 9).facing_ratio
+    assert wide == pytest.approx(0.1 * (16 / 9) / 0.2)

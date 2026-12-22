@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from photobot import types as T
-from photobot.capture import (PhotoTrigger, Status, body_score, new_session_dir, save_photo,
+from photobot.capture import (PhotoTrigger, Status, body_score, facing_camera, new_session_dir, save_photo,
                               standing_upright, whole_body_visible)
 from photobot.config import load_config
 from photobot.types import N_LANDMARKS, Landmarks
@@ -17,14 +17,18 @@ MIN_VIS = 0.5
 FPS = 8.0  # frames every 0.125 s: exact in binary floating point, so "0.5 s later" is exactly 4 frames
 
 
-RATIO, HEAD_K = 1.0, 0.6  # min_leg_torso_ratio, head_top_k (as in config/default.yaml)
+RATIO, HEAD_K = 1.0, 0.6  # min_leg_torso_ratio, head_top_k (fixed here so these tests do not move with tuning)
+FACING_MIN, ASPECT = 0.35, 640 / 480
 
 
 def pose(nose_y: float = 0.3, shoulder_y: float = 0.4, hip_y: float = 0.6, feet_y: float = 0.9,
-         ankle_vis: float = 0.9) -> Landmarks:
+         ankle_vis: float = 0.9, shoulder_half_width: float = 0.05) -> Landmarks:
     """A person in the middle of the picture; by default standing (legs 0.3 tall, torso 0.2 -> ratio 1.5)."""
     pts = np.zeros((N_LANDMARKS, 4), dtype=np.float32)
     pts[:, 0] = 0.5
+    # facing the camera: the person's left shoulder/hip on the image's right (0 width = side-on)
+    pts[[T.LEFT_SHOULDER, T.LEFT_HIP], 0] = 0.5 + shoulder_half_width
+    pts[[T.RIGHT_SHOULDER, T.RIGHT_HIP], 0] = 0.5 - shoulder_half_width
     pts[:, 3] = 0.9
     pts[T.NOSE, 1] = nose_y
     pts[[T.LEFT_SHOULDER, T.RIGHT_SHOULDER], 1] = shoulder_y
@@ -45,7 +49,7 @@ UPSIDE_DOWN = pose(nose_y=0.9, shoulder_y=0.8, hip_y=0.6, feet_y=0.3)
 
 def make_trigger(**kw) -> PhotoTrigger:
     args = dict(good_frames=10, settle_s=0.5, timeout_s=30.0, min_visibility=MIN_VIS,
-                min_leg_torso_ratio=RATIO, head_top_k=HEAD_K)
+                min_leg_torso_ratio=RATIO, head_top_k=HEAD_K, facing_min_ratio=FACING_MIN, aspect=ASPECT)
     args.update(kw)
     return PhotoTrigger(**args)
 
@@ -175,3 +179,35 @@ def test_clip_of_person_standing_gives_a_good_photo_quickly():
             t_last = frame.t_capture
     assert status == Status.SHOOT
     assert t_last - trig.t_first_detection < 3.0                         # ~10 frames at 29.5 fps + 0.5 s
+
+
+# --- facing the camera (team request 2026-12-22) -----------------------------------------------------
+
+SIDE_ON = pose(shoulder_half_width=0.0)
+BACK_TURNED = pose(shoulder_half_width=-0.05)
+
+
+def test_facing_camera_cases():
+    assert facing_camera(GOOD, FACING_MIN, ASPECT)            # 0.10 * 4/3 / 0.2 = 0.67
+    assert not facing_camera(SIDE_ON, FACING_MIN, ASPECT)
+    assert not facing_camera(BACK_TURNED, FACING_MIN, ASPECT)
+    assert not facing_camera(NOBODY, FACING_MIN, ASPECT)
+
+
+def test_side_on_person_is_not_photographed():
+    trig = make_trigger()
+    statuses = run(trig, [SIDE_ON] * 40)                      # 5 s standing perfectly, but side-on
+    assert Status.SHOOT not in statuses and trig.streak == 0
+
+
+def test_turning_to_face_camera_starts_the_count():
+    trig = make_trigger()
+    statuses = run(trig, [SIDE_ON] * 8 + [GOOD] * 20)
+    assert statuses[8] is Status.TRACKING and trig.streak > 0
+    assert Status.SHOOT in statuses
+
+
+def test_from_config_uses_facing_settings():
+    trig = PhotoTrigger.from_config(CFG)
+    assert trig.facing_min_ratio == CFG.framing.facing_min_ratio
+    assert trig.aspect == CFG.camera.width / CFG.camera.height

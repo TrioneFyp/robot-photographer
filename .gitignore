@@ -20,3 +20,10 @@ models/*.task
 .idea/
 Thumbs.db
 .DS_Store
+
+# Regression frames show team members: images stay local (team decision), labels.csv is committed
+data/labeled_frames/*.jpg
+data/labeled_frames/*.png
+
+# Calibration photos (large; may show people): kept local. The result calib/*.yaml and *_undistort.jpg are committed
+data/calib_images/**/*.png

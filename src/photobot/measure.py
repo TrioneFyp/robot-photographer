@@ -74,14 +74,19 @@ def bottom_y(lm: Landmarks, mode: str, min_visibility: float) -> tuple[float, bo
                 visible (feet below the picture or hidden), fall back to MediaPipe's predicted feet position
                 and mark it unreliable: the true body may be taller, so h is then only a lower bound.
     upper_body: mean y of the two hips; unreliable if either hip is not visible.
+    Also unreliable if MediaPipe predicts any of these points BELOW the picture (y > 1): part of the body is
+    then outside, so the lowest visible point is not the real bottom.
+    Note: a point inside the picture but within the bottom MARGIN is still measured correctly, so it does not
+    make h unreliable (the margin is about how the photo looks, not about measuring; Phase 5 finding).
     """
     if mode == "upper_body":
-        y = _mid_y(lm, T.LEFT_HIP, T.RIGHT_HIP)
-        reliable = _visible(lm, T.LEFT_HIP, min_visibility) and _visible(lm, T.RIGHT_HIP, min_visibility)
-        return y, reliable
+        hips = (T.LEFT_HIP, T.RIGHT_HIP)
+        reliable = all(_visible(lm, i, min_visibility) and _y(lm, i) <= 1.0 for i in hips)
+        return _mid_y(lm, *hips), reliable
     visible = [i for i in ALL_FOOT_POINTS if _visible(lm, i, min_visibility)]
     if visible:
-        return max(_y(lm, i) for i in visible), True
+        all_inside = all(_y(lm, i) <= 1.0 for i in ALL_FOOT_POINTS)
+        return max(_y(lm, i) for i in visible), all_inside
     return max(_y(lm, i) for i in ALL_FOOT_POINTS), False
 
 
@@ -90,8 +95,26 @@ def centre_x(lm: Landmarks) -> float:
     return float(np.mean(lm.points[list(CENTRE_POINTS), 0]))
 
 
+def facing_ratio(lm: Landmarks, aspect: float) -> float:
+    """Signed shoulder width / torso height, both in PIXELS: tells whether the person faces the camera.
+
+        ratio = (x_left_shoulder - x_right_shoulder) * aspect / (hip_mid_y - shoulder_mid_y)
+
+    `aspect` = image width / height (640 / 480 = 4/3) turns normalised x and y into the same pixel units.
+    Facing the camera the person's LEFT shoulder is on the image's RIGHT, so the ratio is positive (0.61 on our
+    3 m clip). Turning by an angle t shrinks the visible shoulder width by cos(t): side-on the two shoulders are
+    one behind the other and the ratio is near 0. With the back to the camera left and right swap: negative.
+    Dividing by the torso height makes it independent of distance (both shrink together). Uses predicted
+    positions, even of a shoulder hidden behind the body. 0 if the torso has no height (degenerate pose).
+    """
+    torso = _mid_y(lm, T.LEFT_HIP, T.RIGHT_HIP) - _mid_y(lm, T.LEFT_SHOULDER, T.RIGHT_SHOULDER)
+    if torso <= 0:
+        return 0.0
+    return float(lm.points[T.LEFT_SHOULDER, 0] - lm.points[T.RIGHT_SHOULDER, 0]) * aspect / torso
+
+
 def cut_parts(lm: Landmarks, mode: str, head_top_k: float, margin: float, margin_bottom: float,
-              min_visibility: float) -> list[str]:
+              min_visibility: float, sideways: bool = False) -> list[str]:
     """Names of the key body parts that are cut off (too close to / beyond the edge) or not visible.
 
     Checked parts (guide Phase 3): head top, both shoulders, and both feet (full body) or both hips (upper body).
@@ -101,6 +124,8 @@ def cut_parts(lm: Landmarks, mode: str, head_top_k: float, margin: float, margin
     - foot:      ANY of its three points (ankle, heel, toe) is outside the margins, or NONE of them is visible.
                  (One hidden point is normal: from the front the heel is often behind the toes.)
     - hip:       (upper body only) outside the margins or not visible.
+    When the person stands `sideways`, the far shoulder / hip is hidden BEHIND the body, not cut: then a shoulder
+    or hip counts as cut only if it is outside the margins.
     """
     pts = lm.points
     cut: list[str] = []
@@ -113,8 +138,8 @@ def cut_parts(lm: Landmarks, mode: str, head_top_k: float, margin: float, margin
     if mode == "upper_body":
         singles += [("left hip", T.LEFT_HIP), ("right hip", T.RIGHT_HIP)]
     for name, i in singles:
-        if not (_inside(float(pts[i, 0]), float(pts[i, 1]), margin, margin_bottom)
-                and _visible(lm, i, min_visibility)):
+        inside = _inside(float(pts[i, 0]), float(pts[i, 1]), margin, margin_bottom)
+        if not inside or not (sideways or _visible(lm, i, min_visibility)):
             cut.append(name)
 
     if mode == "full_body":
@@ -126,7 +151,7 @@ def cut_parts(lm: Landmarks, mode: str, head_top_k: float, margin: float, margin
     return cut
 
 
-def plausibility(lm: Landmarks, mode: str, min_visibility: float) -> str:
+def plausibility(lm: Landmarks, mode: str, min_visibility: float, sideways: bool = False) -> str:
     """Return "" if the detection looks like a real upright person, otherwise the reason it does not.
 
     Why: MediaPipe can be confidently wrong. Very close to the camera it has reported a "person" made of an
@@ -134,12 +159,14 @@ def plausibility(lm: Landmarks, mode: str, min_visibility: float) -> str:
     A wrong person would make the robot drive towards nothing, so such detections count as "no person"
     and the lost-person stop applies. Deliberately weak checks: a real person who is too close or partly cut
     must still pass, so that the robot can be told to back up.
-      1. both shoulders visible (the body's anchor; without them every other number is guesswork);
+      1. both shoulders visible (the body's anchor; without them every other number is guesswork) - or, for a
+         person standing sideways, at least one (the far shoulder is hidden behind the body);
       2. head above shoulders, shoulders above hips (upright, not upside down);
       3. full body only: hips above the feet.
     Sitting is NOT rejected here: it is a real person. The photo rule (capture.standing_upright) handles it.
     """
-    if not (_visible(lm, T.LEFT_SHOULDER, min_visibility) and _visible(lm, T.RIGHT_SHOULDER, min_visibility)):
+    seen = [_visible(lm, i, min_visibility) for i in (T.LEFT_SHOULDER, T.RIGHT_SHOULDER)]
+    if not (any(seen) if sideways else all(seen)):
         return "shoulders not visible"
     nose = _y(lm, T.NOSE)
     shoulders = _mid_y(lm, T.LEFT_SHOULDER, T.RIGHT_SHOULDER)
@@ -151,23 +178,26 @@ def plausibility(lm: Landmarks, mode: str, min_visibility: float) -> str:
     return ""
 
 
-def measure(lm: Landmarks, framing_cfg) -> Measurement:
-    """All measurements for one frame. `framing_cfg` is config.framing (mode, head_top_k, margins, min_visibility)."""
+def measure(lm: Landmarks, framing_cfg, aspect: float = 640 / 480) -> Measurement:
+    """All measurements for one frame.
+
+    framing_cfg: config.framing (mode, head_top_k, margins, min_visibility, facing_min_ratio).
+    aspect:      image width / height; both our cameras give 640 x 480. Callers with a frame pass the real value.
+    """
     if not lm.detected:
         return Measurement(detected=False)
     mode, vis = framing_cfg.mode, framing_cfg.min_visibility
-    reason = plausibility(lm, mode, vis)
+    facing = facing_ratio(lm, aspect)
+    sideways = abs(facing) < framing_cfg.facing_min_ratio
+    reason = plausibility(lm, mode, vis, sideways)
     if reason:
         return Measurement(detected=False, reject_reason=reason)
 
     y_top = head_top_y(lm, framing_cfg.head_top_k)
     y_bottom, reliable = bottom_y(lm, mode, vis)
-    cut = cut_parts(lm, mode, framing_cfg.head_top_k, framing_cfg.margin, framing_cfg.margin_bottom, vis)
-    bottom_parts = {"left foot", "right foot"} if mode == "full_body" else {"left hip", "right hip"}
-    # A cut bottom means the body may continue past the edge, so h is a lower bound, not a measurement.
-    reliable = reliable and not bottom_parts & set(cut)
+    cut = cut_parts(lm, mode, framing_cfg.head_top_k, framing_cfg.margin, framing_cfg.margin_bottom, vis, sideways)
     return Measurement(detected=True, y_top=y_top, y_bottom=y_bottom, h=y_bottom - y_top, x_c=centre_x(lm),
-                       n_cut=len(cut), cut_parts=tuple(cut), h_reliable=reliable)
+                       n_cut=len(cut), cut_parts=tuple(cut), h_reliable=reliable, facing_ratio=facing)
 
 
 # ---------------------------------------------------------------------------------------------------

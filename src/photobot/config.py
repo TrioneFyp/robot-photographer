@@ -61,6 +61,7 @@ class FramingConfig:
     target_h_upper: float
     head_top_k: float
     min_leg_torso_ratio: float
+    facing_min_ratio: float
     x_target: str
     margin: float
     margin_bottom: float
