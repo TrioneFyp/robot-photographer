@@ -1,0 +1,3 @@
+t,frame_idx,frame_age_ms,fps,state,detected,y_top,y_bottom,h,h_reliable,x_c,x_target,size_err,x_err,n_cut,cut_parts,score,good_streak,cmd_lin_desired,cmd_ang_desired,cmd_lin_safe,cmd_ang_safe,safety_rules,distance_m,advice,sink_rules,note
+0.0,6034,79.4138,7.8509,SERVO,1,0.0261,0.5445,0.5184,1,0.5385,0.5,0.1519,0.0385,1,head top,1.229,0,-0.12,-0.2,-0.12,-0.2,,3.1304,back up,,person in view at start
+53.6394,,,,EXIT,,,,,,,,,,,,,,0.0,0.0,0.0,0.0,exit,,,,program exit: zero command sent

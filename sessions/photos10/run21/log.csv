@@ -1,0 +1,60 @@
+t,frame_idx,frame_age_ms,fps,state,detected,y_top,y_bottom,h,h_reliable,x_c,x_target,size_err,x_err,n_cut,cut_parts,score,good_streak,cmd_lin_desired,cmd_ang_desired,cmd_lin_safe,cmd_ang_safe,safety_rules,distance_m,advice,sink_rules,note
+0.0,13219,91.7984,7.3001,SEARCH,0,0.0,0.0,0.0,0,0.0,,,,0,,,0,0.0,0.4,0.0,0.4,,,searching,,no person at start
+0.1052,13222,111.4326,7.7421,SEARCH,0,0.0,0.0,0.0,0,0.0,,,,0,,,0,0.0,0.4,0.0,0.4,,,searching,,no person at start
+0.2089,13225,103.9249,8.1215,SEARCH,0,0.0,0.0,0.0,0,0.0,,,,0,,,0,0.0,0.4,0.0,0.4,,,searching,,no person at start
+0.3151,13228,108.9976,8.38,SEARCH,0,0.0,0.0,0.0,0,0.0,,,,0,,,0,0.0,0.4,0.0,0.4,,,searching,,no person at start
+0.4188,13231,147.7153,8.6325,SEARCH,0,0.0,0.0,0.0,0,0.0,,,,0,,,0,0.0,0.4,0.0,0.4,,,searching,,no person at start
+0.5616,13235,405.5604,8.3069,SEARCH,1,0.3216,0.5398,0.2183,1,0.5862,0.5,-0.515,0.0862,0,,0.6874,0,0.0,0.4,0.0,0.0,stale frame (0.41 s),7.4347,move closer,,no person at start
+1.0242,13247,201.4934,7.0779,SEARCH,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.4,0.0,0.4,,,searching,,no person at start
+1.2687,13254,250.2888,6.48,SEARCH,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.4,0.0,0.4,,,searching,,no person at start
+1.5565,13262,285.6328,5.879,SEARCH,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.4,0.0,0.4,,,searching,,no person at start
+1.8689,13271,298.1723,5.3434,SEARCH,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.4,0.0,0.4,,,searching,,no person at start
+2.1826,13280,256.0274,4.9123,SEARCH,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.4,0.0,0.4,,,searching,,no person at start
+2.456,13288,197.9286,4.6614,SEARCH,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.4,0.0,0.4,,,searching,,no person at start
+2.7015,13294,222.7205,4.5438,SEARCH,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.4,0.0,0.4,,,searching,,no person at start
+2.9455,13301,157.4765,4.4545,SEARCH,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.4,0.0,0.4,,,searching,,no person at start
+3.1212,13306,108.8732,4.7021,SEARCH,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.4,0.0,0.4,,,searching,,no person at start
+3.2245,13309,114.6532,5.6988,SEARCH,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.4,0.0,0.4,,,searching,,no person at start
+3.3316,13312,115.9686,6.4257,SEARCH,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.4,0.0,0.4,,,searching,,no person at start
+3.4345,13315,112.5254,7.085,SEARCH,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.4,0.0,0.4,,,searching,,no person at start
+3.5389,13318,105.4134,7.5821,SEARCH,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.4,0.0,0.4,,,searching,,no person at start
+3.6455,13321,99.1647,7.9422,SEARCH,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.4,0.0,0.4,,,searching,,no person at start
+3.7503,13324,102.9964,8.2627,SEARCH,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.4,0.0,0.4,,,searching,,no person at start
+3.8559,13327,99.6728,8.5048,SEARCH,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.4,0.0,0.4,,,searching,,no person at start
+3.9599,13330,147.2389,8.7256,SEARCH,1,0.5068,0.7799,0.2731,1,0.1405,0.5,-0.3932,-0.3595,1,right foot,2.1122,0,0.0,0.4,0.0,0.4,,5.9423,turn left,,no person at start
+4.102,13334,107.4792,8.3882,SEARCH,1,0.5194,0.7833,0.2639,1,0.1618,0.5,-0.4135,-0.3382,0,,1.0899,0,0.0,0.4,0.0,0.4,,6.1483,turn left,,no person at start
+4.2076,13337,100.7017,8.6045,SERVO,1,0.5444,0.7887,0.2443,1,0.1698,0.5,-0.457,-0.3302,0,,1.1175,0,0.0,0.0,0.0,0.0,,6.6414,turn left,,person seen 3 frames in a row
+4.3119,13340,96.9772,8.8007,SERVO,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,,,searching,,person seen 3 frames in a row
+4.4162,13343,150.3384,8.958,SERVO,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,,,searching,,person seen 3 frames in a row
+4.5575,13347,113.829,8.5822,SERVO,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,,,searching,,person seen 3 frames in a row
+4.6606,13350,110.3351,8.8063,SERVO,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,,,searching,,person seen 3 frames in a row
+4.7676,13353,161.9066,8.9136,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+4.9495,13358,85.4038,8.2303,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+5.0257,13360,108.361,9.2084,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+5.1322,13363,102.4477,9.2454,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+5.2429,13366,97.7527,9.2022,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+5.3532,13369,93.6135,9.176,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+5.4632,13372,74.9648,9.1577,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+5.5356,13374,103.3952,10.0912,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+5.6464,13377,95.3584,9.8782,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+5.7557,13380,80.7367,9.7313,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+5.8639,13383,79.1677,9.6346,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+5.9382,13385,116.0447,10.3974,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+6.0476,13388,109.0771,10.1468,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+6.1579,13391,92.2789,9.931,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+6.2681,13394,87.4009,9.7596,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+6.3802,13397,125.1079,9.5907,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+6.5244,13401,71.8039,9.0595,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+6.5965,13403,117.112,10.0229,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+6.708,13406,106.0948,9.8123,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+6.8174,13409,99.6118,9.6779,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+6.9274,13412,91.6118,9.5599,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+7.0366,13415,72.8232,9.479,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+7.1119,13417,105.9344,10.241,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+7.2206,13420,99.1944,10.0332,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+7.3291,13423,95.3127,9.87,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+7.4429,13426,87.5095,9.6528,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+7.5498,13429,81.4157,9.5937,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+7.625,13431,105.1102,10.333,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+7.734,13434,96.4711,10.1019,LOST_STOP,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state LOST_STOP,,searching,,person missing > 0.5 s
+7.8422,13437,89.317,9.9294,FAIL,0,0.0,0.0,0.0,0,0.0,0.5,,,0,,,0,0.0,0.0,0.0,0.0,state FAIL,,searching,,person lost

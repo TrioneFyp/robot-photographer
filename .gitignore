@@ -4,10 +4,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
-# Run outputs (photos, logs, overlay videos) — too big for git; keep the folder itself
-sessions/*
-!sessions/.gitkeep
-
 # Downloaded model files (re-download with scripts/download_model.py)
 models/*.task
 
@@ -24,6 +20,3 @@ Thumbs.db
 # Regression frames show team members: images stay local (team decision), labels.csv is committed
 data/labeled_frames/*.jpg
 data/labeled_frames/*.png
-
-# Calibration photos (large; may show people): kept local. The result calib/*.yaml and *_undistort.jpg are committed
-data/calib_images/**/*.png

@@ -1,0 +1,126 @@
+{
+  "run": 19,
+  "session": "photos10",
+  "person": "member B",
+  "start_position": "3.5 m, 0 deg",
+  "lighting": "dim",
+  "started": "2026-12-22 17:03:48",
+  "source": "openni2",
+  "sink": "kobuki",
+  "armed": true,
+  "end_state": "DONE",
+  "end_note": "photo taken",
+  "frames": 68,
+  "photo": "photos/run19_170358_score0.05.jpg",
+  "time_to_shot_s": 9.64435125000091,
+  "score_at_shot": 0.052953314829156786,
+  "n_cut_at_shot": 0,
+  "time_limit_s": 30.0,
+  "auto_pass": true,
+  "human_judgement": null,
+  "pass": null,
+  "git_commit": "512cfc6-dirty",
+  "config": {
+    "camera": {
+      "source": "openni2",
+      "webcam_index": 0,
+      "width": 640,
+      "height": 480,
+      "calibration_file": "calib/robot_cam.yaml"
+    },
+    "pose": {
+      "model_path": "models/pose_landmarker_lite.task",
+      "min_detection_confidence": 0.5,
+      "min_tracking_confidence": 0.5,
+      "min_presence_confidence": 0.5
+    },
+    "framing": {
+      "mode": "full_body",
+      "target_h": 0.45,
+      "target_h_upper": 0.7,
+      "head_top_k": 0.8,
+      "min_leg_torso_ratio": 1.0,
+      "facing_min_ratio": 0.35,
+      "x_target": "center",
+      "margin": 0.05,
+      "margin_bottom": 0.05,
+      "min_visibility": 0.5,
+      "weights": {
+        "size": 1.0,
+        "x": 2.0,
+        "cut": 1.0
+      },
+      "good_size_tol": 0.1,
+      "good_x_tol": 0.05,
+      "good_frames": 10,
+      "smoothing_alpha": 0.5
+    },
+    "person": {
+      "assumed_height_m": 1.7
+    },
+    "control": {
+      "k_ang": 0.8,
+      "k_lin": 0.9,
+      "max_ang": 0.4,
+      "max_lin": 0.12,
+      "deadband_x": 0.03,
+      "deadband_size": 0.03,
+      "turn_first_threshold": 0.15,
+      "search_ang": 0.4,
+      "search_timeout_s": 30.0,
+      "backup_speed": 0.06,
+      "confirm_frames": 3,
+      "min_ang": 0.2,
+      "min_lin": 0.03
+    },
+    "safety": {
+      "lost_timeout_s": 0.5,
+      "reacquire_window_s": 3.0,
+      "stale_frame_s": 0.3,
+      "lidar_enabled": false,
+      "lidar_stop_m": 0.35,
+      "lidar_front_deg": 20.0,
+      "estop_key": "space"
+    },
+    "capture": {
+      "settle_s": 0.5,
+      "timeout_s": 30.0,
+      "contact_sheet_cols": 4,
+      "thumb_width": 320
+    },
+    "logging": {
+      "save_overlay_video": true,
+      "session_dir": "sessions"
+    },
+    "sim": {
+      "camera_height_m": 0.34,
+      "camera_pitch_deg": 2.0,
+      "focal_px": 521.0,
+      "person_height_m": 1.7,
+      "dt_s": 0.1,
+      "noise_px": 1.5,
+      "drop_rate": 0.05,
+      "min_detect_h_px": 60.0,
+      "max_time_s": 60.0,
+      "latency_steps": 3,
+      "wheel_gain": 0.885,
+      "wheel_deadzone_mm_s": 10.7
+    },
+    "kobuki": {
+      "port": "/dev/serial/by-id/usb-Yujin_Robot_iClebo_Kobuki_kobuki_AB0JKHPZ-if00-port0",
+      "baud": 115200,
+      "wheelbase_m": 0.23,
+      "send_hz": 20.0,
+      "watchdog_s": 0.5,
+      "feedback_timeout_s": 0.5,
+      "hard_max_lin": 0.15,
+      "hard_max_ang": 0.6,
+      "stop_on_bumper": true,
+      "stop_on_cliff": true,
+      "stop_on_wheel_drop": true
+    },
+    "loop": {
+      "target_hz": 10.0
+    }
+  }
+}
