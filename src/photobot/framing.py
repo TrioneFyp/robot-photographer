@@ -109,7 +109,10 @@ class FramingScorer:
 
     - the locked third line: chosen ONCE (the first time a person is seen after `reset`) and kept, so a person
       near the middle does not make the target jump between 1/3 and 2/3 (and the robot swing back and forth);
-    - the good-frame streak: consecutive good frames; any bad frame (or nobody) sets it back to 0.
+    - the good-frame streak: consecutive good frames; any BAD frame sets it back to 0. A frame with nobody
+      detected neither counts nor resets it: one missed detection is "no information", not "bad framing"
+      (Phase 6 finding: MediaPipe misses ~3 % of frames, which kept breaking the streak). Losing the person for
+      longer is the state machine's job: it calls `reset_streak()` when it enters LOST_STOP.
     Call `reset()` when a new attempt starts (the state machine does this when it starts servoing, Phase 6).
     """
 
@@ -123,12 +126,14 @@ class FramingScorer:
         self.x_target = None
         self.good_streak = 0
 
+    def reset_streak(self) -> None:
+        self.good_streak = 0
+
     def update(self, m: Measurement) -> FramingResult:
-        if not m.detected:
-            self.good_streak = 0
+        if not m.detected:   # streak kept as it is (see the class docstring)
             x_t = self.x_target if self.x_target is not None else math.nan
             return FramingResult(score=math.inf, size_err=math.nan, x_err=math.nan, x_target=x_t,
-                                 n_cut=0, good=False, good_streak=0, advice=SEARCHING)
+                                 n_cut=0, good=False, good_streak=self.good_streak, advice=SEARCHING)
         if self.x_target is None:
             self.x_target = nearest_third(m.x_c) if self.cfg.x_target == "thirds" else 0.5
 

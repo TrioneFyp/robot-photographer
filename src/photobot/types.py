@@ -116,3 +116,30 @@ class FramingResult:
     good: bool
     good_streak: int
     advice: str
+
+
+@dataclass(frozen=True)
+class Command:
+    """A velocity command for the robot base (ROS convention, Phase 6).
+
+    linear:  m/s, positive = forward.
+    angular: rad/s, positive = counter-clockwise seen from above = TURN LEFT.
+    reason:  why this command was chosen, in words (logged and shown on screen).
+    """
+
+    linear: float
+    angular: float
+    reason: str = ""
+
+    @staticmethod
+    def stop(reason: str) -> "Command":
+        return Command(0.0, 0.0, reason)
+
+
+@dataclass(frozen=True)
+class StateInfo:
+    """Which state the state machine is in, since when (clock time, s), and why it got there."""
+
+    state: str
+    entered_at: float
+    note: str = ""

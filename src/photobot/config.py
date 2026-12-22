@@ -90,6 +90,7 @@ class ControlConfig:
     search_ang: float
     search_timeout_s: float
     backup_speed: float
+    confirm_frames: int
 
 
 @dataclass(frozen=True)
@@ -118,6 +119,35 @@ class LoggingConfig:
 
 
 @dataclass(frozen=True)
+class SimConfig:
+    camera_height_m: float
+    camera_pitch_deg: float
+    focal_px: float
+    person_height_m: float
+    dt_s: float
+    noise_px: float
+    drop_rate: float
+    min_detect_h_px: float
+    max_time_s: float
+    latency_steps: int
+
+
+@dataclass(frozen=True)
+class KobukiConfig:
+    port: str
+    baud: int
+    wheelbase_m: float
+    send_hz: float
+    watchdog_s: float
+    feedback_timeout_s: float
+    hard_max_lin: float
+    hard_max_ang: float
+    stop_on_bumper: bool
+    stop_on_cliff: bool
+    stop_on_wheel_drop: bool
+
+
+@dataclass(frozen=True)
 class LoopConfig:
     target_hz: float
 
@@ -132,6 +162,8 @@ class Config:
     safety: SafetyConfig
     capture: CaptureConfig
     logging: LoggingConfig
+    sim: SimConfig
+    kobuki: KobukiConfig
     loop: LoopConfig
 
     def resolve_path(self, relative: str) -> Path:

@@ -11,7 +11,7 @@ import numpy as np
 
 from photobot import types as T
 from photobot.framing import target_height
-from photobot.types import FramingResult, Landmarks, Measurement
+from photobot.types import Command, FramingResult, Landmarks, Measurement
 
 # Lines of the stick figure (pairs of landmark indices). Face: only eyes-nose-ears, to keep it readable.
 SKELETON = [
@@ -129,3 +129,46 @@ def draw_framing(image: np.ndarray, m: Measurement, r: FramingResult, framing_cf
     (tw, _), _ = cv2.getTextSize(r.advice, cv2.FONT_HERSHEY_SIMPLEX, scale, 2)
     draw_label(image, r.advice, (W - tw - 15, H - 20), GREEN if r.good else (255, 255, 255),
                scale=scale, thickness=2)
+
+
+
+# --------------------------------------------------------------- Phase 6/7: state, command arrow, run view
+
+STATE_COLOURS = {"SEARCH": (200, 200, 200), "SERVO": (255, 200, 0), "HOLD": (0, 220, 0), "CAPTURE": (0, 255, 0),
+                 "DONE": (0, 255, 0), "LOST_STOP": (0, 0, 255), "FAIL": (0, 0, 255)}
+
+
+def describe_command(cmd: Command) -> str:
+    from photobot.sinks import describe
+    return describe(cmd)
+
+
+def draw_command(image: np.ndarray, cmd: Command, max_lin: float, max_ang: float) -> None:
+    """A big arrow in the bottom centre: up = forward, down = back, sideways = turn. Red dot = STOP."""
+    h, w = image.shape[:2]
+    cx, cy, r = w // 2, h - 90, 70
+    cv2.circle(image, (cx, cy), r, (60, 60, 60), 2)
+    if cmd.linear == 0 and cmd.angular == 0:
+        cv2.circle(image, (cx, cy), 18, (0, 0, 255), -1)
+    else:
+        dx = int(-cmd.angular / max_ang * r)          # + angular = turn LEFT = arrow to the left
+        dy = int(-cmd.linear / max_lin * r)           # + linear = forward = arrow up
+        cv2.arrowedLine(image, (cx, cy), (cx + dx, cy + dy), (0, 255, 255), 6, tipLength=0.3)
+    text = describe_command(cmd)
+    draw_label(image, text, (cx - 7 * len(text) // 2 - 10, h - 8))
+
+
+def draw_state_border(image: np.ndarray, state: str) -> None:
+    cv2.rectangle(image, (0, 0), (image.shape[1] - 1, image.shape[0] - 1), STATE_COLOURS.get(state, (255, 255, 255)), 6)
+
+
+def draw_banner(image: np.ndarray, text: str, colour=(0, 200, 0)) -> None:
+    """A wide bar across the middle, e.g. "PHOTO TAKEN - press n for the next run"."""
+    h, w = image.shape[:2]
+    scale = 0.8
+    while scale > 0.4 and cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, 2)[0][0] > w - 30:
+        scale -= 0.1
+    (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, 2)
+    y = h // 2
+    cv2.rectangle(image, (0, y - th - 14), (w, y + 14), colour, -1)
+    cv2.putText(image, text, ((w - tw) // 2, y), cv2.FONT_HERSHEY_SIMPLEX, scale, (255, 255, 255), 2, cv2.LINE_AA)

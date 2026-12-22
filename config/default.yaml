@@ -38,15 +38,16 @@ person:
 
 control:
   k_ang: 0.8                # turn gain (rad/s per unit of x error); P-control
-  k_lin: 0.3                # drive gain (m/s per unit of size error); P-control
+  k_lin: 0.9                # drive gain (m/s per unit of size error); P-control. Tuned 0.3 -> 0.9 in the simulator: 0.3 took > 30 s (DECISIONS.md)
   max_ang: 0.4              # rad/s cap — slow enough that the pose tracker keeps up
   max_lin: 0.12             # m/s cap — slow and safe indoors near a person
   deadband_x: 0.03          # ignore x errors smaller than this so the robot does not jitter
-  deadband_size: 0.05       # ignore size errors smaller than this so the robot does not jitter
+  deadband_size: 0.03       # ignore size errors smaller than this (no jitter). Tuned 0.05 -> 0.03: stopping at the edge parked the feet on the margin
   turn_first_threshold: 0.15   # if |x error| > this, turn on the spot before driving
   search_ang: 0.3           # rad/s while searching for a person
   search_timeout_s: 25.0    # slightly more than one full turn at 0.3 rad/s (2*pi/0.3 = 21 s)
   backup_speed: 0.06        # m/s backwards when far too close (half of max_lin, gentle)
+  confirm_frames: 3         # a person must be seen in this many frames in a row before the robot acts on them (one-frame glitches ignored)
 
 safety:
   lost_timeout_s: 0.5       # person missing this long -> zero speed (assessed behaviour)
@@ -66,6 +67,31 @@ capture:
 logging:
   save_overlay_video: true  # keep a video of the debug view for the report and failure analysis
   session_dir: sessions     # every run writes into sessions/<timestamp>/
+
+sim:                        # 2-D pinhole simulator (Phase 6): stands in for the robot until it is available
+  camera_height_m: 0.34     # measured on the robot (ROBOT_SETUP.md)
+  camera_pitch_deg: 18.0    # camera tilted UP: puts the camera-height row at 0.852 of the image, as on the 3 m clip
+  focal_px: 521.0           # Astra colour datasheet (49.5 deg vertical field of view); replace with calib/robot_cam.yaml
+  person_height_m: 1.70     # simulated person (same as person.assumed_height_m)
+  dt_s: 0.1                 # one simulation step = one control loop at 10 Hz
+  noise_px: 1.5             # landmark jitter in pixels (MediaPipe moves points by a few pixels per frame)
+  drop_rate: 0.05           # chance that a frame has no detection although the person is in view
+  min_detect_h_px: 60       # a person smaller than this in the picture is not detected (too far for MediaPipe)
+  max_time_s: 60.0          # stop a simulated run after this long (the brief allows 30 s; longer shows how it ends)
+  latency_steps: 1          # commands act this many steps late: camera + pose detection make the robot react ~0.1 s late
+
+kobuki:                     # Kobuki base driven directly over its USB cable (Phase 9, no ROS; facts in docs/ROBOT_SETUP.md)
+  port: /dev/serial/by-id/usb-Yujin_Robot_iClebo_Kobuki_kobuki_AB0JKHPZ-if00-port0   # our base's stable name in WSL (ttyUSB0 can change)
+  baud: 115200              # Kobuki protocol specification
+  wheelbase_m: 0.23         # distance between the wheels, from kobuki_core (diff_drive.cpp); turns rad/s into wheel speed
+  send_hz: 20               # the sink re-sends the current command this often (the base streams sensors at 50 Hz)
+  watchdog_s: 0.5           # no new command from the program this long -> the sink itself sends zero (program hung)
+  feedback_timeout_s: 0.5   # no sensor data from the base this long -> cable or base problem -> zero
+  hard_max_lin: 0.15        # the sink's own speed limit (m/s), just above control.max_lin 0.12: last line of defence
+  hard_max_ang: 0.6         # the sink's own turn limit (rad/s), above control.max_ang 0.4
+  stop_on_bumper: true      # bumper pressed -> no forward motion (backing away still allowed)
+  stop_on_cliff: true       # a cliff sensor sees a drop -> no forward motion
+  stop_on_wheel_drop: true  # a wheel hangs down (robot lifted) -> zero; kobuki_check.py --on-blocks turns this off
 
 loop:
   target_hz: 10             # control loop rate; matches the pose detector's expected CPU speed

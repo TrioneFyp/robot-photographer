@@ -1,7 +1,10 @@
 """Capture: decide WHEN to take the photo, and save it.
 
-Role in the pipeline: the last step — produces the required output (a photo per attempt). Contact sheets are
-added in Phase 7.
+Role in the pipeline: the last step — produces the required output (a photo per attempt).
+Two users:
+  - `take_photo.py` (the early, robot-less photo rule below: PhotoTrigger, save_photo);
+  - the session runner (Phase 7, app.py): the STATE MACHINE decides when to shoot; this module names and saves
+    the photos (save_run_photo) and builds the contact sheet (contact_sheet / save_contact_sheet).
 
 Current rule (team choice 2026-12-17; the robot does not drive yet):
   1. Wait for a person. The 30 s clock (capture.timeout_s) starts at the FIRST detection.
@@ -20,6 +23,7 @@ from __future__ import annotations
 
 import json
 import time
+from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 from typing import Optional
@@ -196,3 +200,74 @@ def save_photo(session_dir: Path, clean_bgr: np.ndarray, overlay_bgr: np.ndarray
     result = {"mode": "timeout" if timeout else "good", "photo": photo.name, **info}
     (session_dir / "result.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     return photo
+
+
+# ------------------------------------------------------------------------- Phase 7: run photos, contact sheet
+
+def photo_filename(run: int, wall_time: float, score: Optional[float], fail: bool = False) -> str:
+    """run03_141502_score0.08.jpg (guide naming), or run03_141502_FAIL.jpg for the last frame of a failed run."""
+    stamp = time.strftime("%H%M%S", time.localtime(wall_time))
+    tail = "FAIL" if fail else f"score{score:.2f}"
+    return f"run{run:02d}_{stamp}_{tail}.jpg"
+
+
+def save_run_photo(photos_dir: Path, name: str, clean_bgr: np.ndarray, overlay_bgr: Optional[np.ndarray]) -> Path:
+    """The CLEAN photo (what the brief asks for) and, next to it, the overlay version (for the report)."""
+    photos_dir = Path(photos_dir)
+    photos_dir.mkdir(parents=True, exist_ok=True)
+    path = photos_dir / name
+    if not cv2.imwrite(str(path), clean_bgr):
+        raise OSError(f"could not write {path}")
+    if overlay_bgr is not None:
+        cv2.imwrite(str(path.with_name(path.stem + "_overlay.jpg")), overlay_bgr)
+    return path
+
+
+@dataclass
+class SheetEntry:
+    """One tile of the contact sheet."""
+
+    image_path: Path
+    run: int
+    time_to_shot: Optional[float]   # seconds from the start of the run; None = no photo
+    score: Optional[float]
+    verdict: str                    # "PASS", "FAIL", or "PASS?" (passed the automatic checks, not judged yet)
+
+
+CAPTION_H = 28
+
+
+def contact_sheet(entries: list[SheetEntry], cols: int, thumb_width: int) -> np.ndarray:
+    """Tile the photos in a grid, each with a caption bar: run, time-to-shot, score, verdict (red if FAIL)."""
+    if not entries:
+        raise ValueError("no photos for the contact sheet")
+    cols = min(cols, len(entries))                           # one photo -> one tile wide, not 4
+    thumbs = []
+    for e in entries:
+        img = cv2.imread(str(e.image_path))
+        if img is None:                                       # missing file: grey tile instead of crashing
+            img = np.full((480, 640, 3), 90, np.uint8)
+        h = int(round(img.shape[0] * thumb_width / img.shape[1]))
+        thumb = cv2.resize(img, (thumb_width, h), interpolation=cv2.INTER_AREA)
+        bar = np.full((CAPTION_H, thumb_width, 3), 30, np.uint8)
+        t = "no photo" if e.time_to_shot is None else f"{e.time_to_shot:.1f} s"
+        sc = "-" if e.score is None or not np.isfinite(e.score) else f"score {e.score:.2f}"
+        colour = (80, 80, 255) if e.verdict == "FAIL" else (120, 230, 120)
+        cv2.putText(bar, f"run {e.run:02d}  {t}  {sc}", (6, 19), cv2.FONT_HERSHEY_SIMPLEX, 0.45,
+                    (235, 235, 235), 1, cv2.LINE_AA)
+        cv2.putText(bar, e.verdict, (thumb_width - 62, 19), cv2.FONT_HERSHEY_SIMPLEX, 0.5, colour, 1, cv2.LINE_AA)
+        thumbs.append(np.vstack([thumb, bar]))
+    tile_h = max(t.shape[0] for t in thumbs)
+    thumbs = [np.vstack([t, np.zeros((tile_h - t.shape[0], thumb_width, 3), np.uint8)]) for t in thumbs]
+    rows = []
+    for i in range(0, len(thumbs), cols):
+        row = thumbs[i:i + cols]
+        row += [np.zeros_like(thumbs[0])] * (cols - len(row))
+        rows.append(np.hstack(row))
+    return np.vstack(rows)
+
+
+def save_contact_sheet(session_dir: Path, entries: list[SheetEntry], cols: int, thumb_width: int) -> Path:
+    path = Path(session_dir) / "contact_sheet.jpg"
+    cv2.imwrite(str(path), contact_sheet(entries, cols, thumb_width))
+    return path

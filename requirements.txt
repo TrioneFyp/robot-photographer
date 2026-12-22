@@ -1,7 +1,10 @@
-# Unpinned for now; exact versions are pinned from `pip freeze` in Phase 13.
-# Python 3.11 (any 3.9–3.14 has a MediaPipe Windows wheel as of mediapipe 1.4.0).
-mediapipe        # pulls in opencv-contrib-python — do NOT also install opencv-python
-numpy
-pyyaml
-pytest
-matplotlib
+# Pinned 2026-12-22 (Phase 13) from the working environments: Windows Python 3.11.1 and WSL Ubuntu 24.04
+# Python 3.12.3 (the robot runs in WSL). numpy differs between the two (2.4.6 / 2.5.5), both tested -> a range.
+# mediapipe pulls in opencv-contrib-python - do NOT also install opencv-python.
+mediapipe==1.4.0
+opencv-contrib-python==5.1.0.95
+numpy>=2.4.6,<3
+PyYAML==6.0.5
+matplotlib==3.11.2
+pyserial==3.5          # Phase 9: Kobuki base over its USB cable (team OK 2026-12-22, DECISIONS.md)
+pytest==9.2.0

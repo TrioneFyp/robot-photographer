@@ -150,12 +150,22 @@ def test_streak_counts_and_resets():
     assert streaks == [1, 2, 3, 0, 1, 2]
 
 
-def test_streak_resets_when_person_lost():
+def test_missed_detection_neither_counts_nor_resets_the_streak():
+    # One missed frame is "no information", not "bad framing" (Phase 6 finding).
     scorer = F.FramingScorer(CFG, TURN_FIRST)
     scorer.update(M())
     scorer.update(M())
-    assert scorer.update(Measurement(detected=False)).good_streak == 0
-    assert scorer.update(M()).good_streak == 1
+    r = scorer.update(Measurement(detected=False))
+    assert r.good_streak == 2 and not r.good and r.advice == F.SEARCHING
+    assert scorer.update(M()).good_streak == 3
+
+
+def test_reset_streak_keeps_the_locked_third():
+    scorer = F.FramingScorer(CFG, TURN_FIRST)
+    scorer.update(M(x_c=0.35))
+    scorer.reset_streak()
+    r = scorer.update(M(x_c=0.35))
+    assert r.good_streak == 1 and r.x_target == THIRD
 
 
 def test_good_advice_counter_stops_at_n():
