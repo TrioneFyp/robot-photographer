@@ -98,7 +98,7 @@ def test_robot_ends_close_to_the_target_size():
     assert r.success
     last = [s for s in r.steps if s.state in ("HOLD", "CAPTURE") and s.detected][-1]
     assert abs(last.h / CFG.framing.target_h - 1) < CFG.framing.good_size_tol
-    assert abs(last.x_c - 2 / 3) < CFG.framing.good_x_tol or abs(last.x_c - 1 / 3) < CFG.framing.good_x_tol
+    assert abs(last.x_c - 0.5) < CFG.framing.good_x_tol            # centred (framing.x_target: center)
 
 
 def test_rotate_only_small_error_needs_the_minimum_turn():
@@ -111,5 +111,5 @@ def test_rotate_only_small_error_needs_the_minimum_turn():
         cfg = dc.replace(cfg, sim=dc.replace(cfg.sim, max_time_s=15.0))
         from photobot.calibration import load_calibration
         calib = load_calibration(CFG.resolve_path(CFG.camera.calibration_file))
-        r = Simulation(cfg, start_facing(3.5, 0, -17.5), noise=False, calib=calib).run()   # 0.06 off the third
+        r = Simulation(cfg, start_facing(3.5, 0, -5.0), noise=False, calib=calib).run()    # 0.064 off the centre
         assert r.success == should_finish, (min_ang, r.final_state)

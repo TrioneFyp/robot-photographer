@@ -1,7 +1,8 @@
 # Robot Photographer (CO4204 Mini Project, C3)
 
 A TurtleBot-style robot (Kobuki base + Orbbec Astra camera, with a laptop riding on it) that **finds a person,
-judges the framing, drives until the framing is good, takes the photo and makes a contact sheet**. It **stops
+judges the framing, drives until the person is centred and the right size, takes the photo and makes a contact
+sheet**. It **stops
 when it loses the person**, on a stale camera frame, on the e-stop key, and on its own bumper.
 Everything runs on a CPU: MediaPipe pose landmarks → measurements → framing score → state machine and
 proportional controller → safety gate → Kobuki base over USB.

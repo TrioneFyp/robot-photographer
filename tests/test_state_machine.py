@@ -9,7 +9,11 @@ from photobot.config import load_config
 from photobot.state_machine import State, StateMachine
 from photobot.types import Measurement
 
-CFG = load_config()
+from dataclasses import replace
+
+_DEFAULT = load_config()
+# These tests put the person on the 1/3 line, so they use the thirds rule explicitly (default is "center").
+CFG = replace(_DEFAULT, framing=replace(_DEFAULT.framing, x_target="thirds"))
 DT = 0.125              # 8 fps: exact in floating point
 THIRD = 1 / 3
 NOBODY = Measurement(detected=False)

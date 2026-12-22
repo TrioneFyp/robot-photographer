@@ -51,7 +51,7 @@ def block_diagram(path: Path) -> None:
     ax.set_ylim(0, 4.6)
     ax.axis("off")
     top = [(1.0, "Orbbec Astra\n(OpenNI2, WSL)"), (3.1, "undistort\n(calibration)"), (5.2, "MediaPipe Pose\n33 landmarks"),
-           (7.3, "measure + smooth\nhead, feet, h, x_c"), (9.4, "framing score\nsize, thirds, cuts"),
+           (7.3, "measure + smooth\nhead, feet, h, x_c"), (9.4, "framing score\nsize, centre, cuts"),
            (11.6, "state machine\n+ P controller")]
     for x, t in top:
         box(ax, x, 3.6, t, colour="#d9ead3" if x < 4 else "#cfe2f3")

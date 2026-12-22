@@ -16,7 +16,9 @@ from photobot.config import load_config
 from photobot.types import Measurement
 
 CONFIG = load_config()
-CFG = CONFIG.framing
+# These tests place the person on the 1/3 line, so they use the thirds rule explicitly. The default is now
+# "center" (team decision 2026-12-22): see test_default_target_is_the_centre.
+CFG = replace(CONFIG.framing, x_target="thirds")
 TURN_FIRST = CONFIG.control.turn_first_threshold
 H = CFG.target_h
 THIRD = 1 / 3
@@ -201,11 +203,21 @@ def test_center_mode_targets_the_middle():
     assert r.x_target == 0.5 and r.good
 
 
+def test_default_target_is_the_centre():
+    """Team decision 2026-12-22: photos with the person centred, on the laptop and on the robot."""
+    from photobot.config import DEFAULT_CONFIG_PATH, ROBOT_CONFIG_PATH
+    for framing in (CONFIG.framing, load_config(DEFAULT_CONFIG_PATH, ROBOT_CONFIG_PATH).framing):
+        r = score_once(M(x_c=0.5, h=framing.target_h), framing)
+        assert framing.x_target == "center" and r.x_target == 0.5 and r.good
+        off = score_once(M(x_c=THIRD, h=framing.target_h), framing)
+        assert not off.good and off.x_err < 0                   # on the third line now counts as "too far left"
+
+
 # --- robot config (eased framing, config/robot.yaml) -----------------------------------------------
 
 def test_robot_target_size_is_good_with_robot_config():
     from photobot.config import DEFAULT_CONFIG_PATH, ROBOT_CONFIG_PATH
-    robot = load_config(DEFAULT_CONFIG_PATH, ROBOT_CONFIG_PATH).framing
+    robot = replace(load_config(DEFAULT_CONFIG_PATH, ROBOT_CONFIG_PATH).framing, x_target="thirds")
     assert score_once(M(h=robot.target_h), robot).good       # 0.45 = robot target (level camera, C2)
     assert score_once(M(h=robot.target_h), CFG).advice == F.MOVE_CLOSER   # the laptop target is 0.65
 
