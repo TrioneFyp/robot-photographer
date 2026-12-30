@@ -62,6 +62,7 @@ py -3.11 -m venv .venv
 | Simulator (10 start positions, plots) | `python scripts/simulate.py` |
 | Robot camera, dry run (Ubuntu) | `python scripts/run_session.py --session robotdry --robot` |
 | **Robot driving** (Ubuntu) | `python scripts/run_session.py --session run1 --robot --sink kobuki --armed` |
+| **Robot driving, no questions about the run** (Ubuntu) | `python scripts/run_session.py --robot --sink kobuki --armed --no-prompt` |
 
 **Driving the robot:** only with `--armed`, after typing `yes` at the prompt, with the robot on the floor in a
 clear area of at least 6 m × 3 m (the subject starts **2.5-5 m** away; the robot stops about 3.5 m from them) and one person ready at the
@@ -71,7 +72,17 @@ e-stop. First time on a new machine: do the on-blocks tests in `docs/ROBOT_TESTS
 **n** = next run, **g / b** = the last photo is well / badly framed, **q** = quit. The robot's power switch is the
 hardware stop. Before each run the terminal asks for the person, start position and lighting (Enter = same).
 
+**Skipping the questions:** `--no-prompt` works with any `run_session.py` command. The run details are then left blank in
+`meta.json` and the results table, unless given once for the whole session with
+`--person "member A" --start "3 m straight" --lighting normal`. With `--armed` you must still type `yes` to confirm
+the clear area. Without `--session`, the session folder is named by date and time.
+
 ## Outputs (`sessions/<session>/`)
+
+**Where data is saved:** in the `sessions` folder of this project. To change it, edit `session_dir` under `logging:` in
+`config/default.yaml`. A relative path starts from the project folder; an absolute path also works, e.g.
+`session_dir: C:/Users/me/photos` on Windows, or `session_dir: /mnt/c/Users/me/photos` in Ubuntu (WSL) for the same
+folder. The folder is created if it does not exist. `--session NAME` sets only the name of the subfolder inside it.
 
 | File | Content |
 |---|---|
