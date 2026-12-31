@@ -43,7 +43,7 @@ def main() -> int:
     if args.judge:
         for r in runs:
             if pass_status(r.meta) == "NOT JUDGED":
-                photo = root / r.meta["session"] / r.meta["photo"]
+                photo = r.dir.parent / r.meta["photo"]   # not meta["session"]: a run folder may have been moved
                 answer = input(f"{r.meta['session']} run {r.number:02d}: open {photo}\n  well framed? (y/n, Enter = skip): ")
                 if answer.strip().lower() in ("y", "n"):
                     judge_run(r.dir, answer.strip().lower() == "y")
