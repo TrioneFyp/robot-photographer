@@ -29,7 +29,7 @@ py -3.11 -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 .venv\Scripts\python scripts\download_model.py        # MediaPipe pose model -> models/
 .venv\Scripts\python scripts\check_env.py              # versions, model, webcam: all OK?
-.venv\Scripts\python -m pytest -q                      # 253 tests, ~20 s
+.venv\Scripts\python -m pytest -q                      # 263 tests, ~20 s
 ```
 
 ### B. The robot: Ubuntu in WSL (camera and base are passed to Ubuntu over USB)
