@@ -83,7 +83,8 @@ class OpenNI2ColorCamera:
         self.version = f"{v.major}.{v.minor}.{v.maintenance}.{v.build}"
         self._check("oniInitialize", lib.oniInitialize(v.major * 1000 + v.minor))
         self._check("oniDeviceOpen (is the Astra attached to WSL?)", lib.oniDeviceOpen(None, C.byref(self._device)))
-        self._check("oniDeviceCreateStream", lib.oniDeviceCreateStream(self._device, SENSOR_COLOR, C.byref(self._stream)))
+        self._check("oniDeviceCreateStream",
+                    lib.oniDeviceCreateStream(self._device, SENSOR_COLOR, C.byref(self._stream)))
 
         mode = OniVideoMode(PIXEL_FORMAT_RGB888, self.width, self.height, self.fps)
         self._check("set video mode", lib.oniStreamSetProperty(

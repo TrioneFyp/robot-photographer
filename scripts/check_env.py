@@ -88,7 +88,8 @@ def check_webcams(max_index: int = 3) -> None:
         finally:
             cap.release()
     if not working:
-        problem("no working webcam found (is it plugged in / used by another app / blocked in Windows privacy settings?)")
+        problem("no working webcam found "
+                "(is it plugged in / used by another app / blocked in Windows privacy settings?)")
 
 
 def check_astra() -> None:

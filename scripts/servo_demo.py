@@ -43,6 +43,7 @@ from photobot.sinks import describe, make_sink  # noqa: E402
 from photobot.sources import VideoFileSource, make_source  # noqa: E402
 from photobot.state_machine import StateMachine  # noqa: E402
 
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--robot", action="store_true", help="use config/robot.yaml (the robot's camera and rules)")

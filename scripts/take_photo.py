@@ -43,8 +43,8 @@ import cv2  # noqa: E402
 
 from photobot.capture import (PhotoTrigger, Status, body_score, new_session_dir, save_photo,  # noqa: E402
                               standing_upright, whole_body_visible)
-from photobot.measure import facing_ratio  # noqa: E402
 from photobot.config import DEFAULT_CONFIG_PATH, ROBOT_CONFIG_PATH, load_config  # noqa: E402
+from photobot.measure import facing_ratio  # noqa: E402
 from photobot.overlay import draw_skeleton, draw_status  # noqa: E402
 from photobot.pose import PoseDetector  # noqa: E402
 from photobot.sources import VideoFileSource, make_source  # noqa: E402
@@ -246,7 +246,8 @@ def main() -> int:
 
 
 def report(photo: Path, info: dict, timeout: bool) -> None:
-    kind = "TIMEOUT - saved the best frame seen" if timeout else "GOOD - standing, whole body in view, facing the camera"
+    kind = ("TIMEOUT - saved the best frame seen" if timeout
+            else "GOOD - standing, whole body in view, facing the camera")
     print(f"{kind}: {photo.relative_to(PROJECT_ROOT)}")
     print(f"  {info['seconds_detection_to_photo']:.1f} s from first detection to the photo; "
           f"body score {info['body_score']:.2f} / 8")

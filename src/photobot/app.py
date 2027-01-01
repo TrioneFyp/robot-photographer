@@ -122,7 +122,8 @@ class PhotoApp:
         run.end_state, run.end_note = state, note
         if run.photo is None and run.last_frame is not None:     # failed run: keep its last frame, labelled FAIL
             name = C.photo_filename(run.number, time.time(), None, fail=True)
-            C.save_run_photo(self.photos_dir, name, run.last_frame, None)  # TRIGGER: failed run -> save last frame as FAIL
+            # TRIGGER: failed run -> save last frame as FAIL
+            C.save_run_photo(self.photos_dir, name, run.last_frame, None)
         run.logger.close()
         self._write_meta(run)
         self.last_run = run
@@ -203,7 +204,8 @@ class PhotoApp:
         self._last_frame_t = frame.t_capture
 
         raw = measure(landmarks, cfg.framing, W / H)  # TRIGGER: measure person
-        m = with_distance(self.smoother.update(raw), self.calib, cfg.person.assumed_height_m, H)  # TRIGGER: smooth + distance
+        # TRIGGER: smooth + distance
+        m = with_distance(self.smoother.update(raw), self.calib, cfg.person.assumed_height_m, H)
         d = self.sm.update(m, frame.t_capture)  # TRIGGER: state machine: score, state, command
         frame_age = now - frame.t_capture
         missing = self.sm.missing_s(frame.t_capture)

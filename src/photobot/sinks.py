@@ -11,10 +11,10 @@ Use `make_sink(name, cfg, armed)` so every program chooses a sink the same way.
 from __future__ import annotations
 
 import math
+import sys
 import threading
 import time
 from typing import Callable, Optional, TextIO
-import sys
 
 from photobot.types import Command
 

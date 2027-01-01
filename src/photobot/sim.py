@@ -9,7 +9,8 @@ Role in the pipeline: replaces the camera + MediaPipe + robot. A 2-D floor (seen
          x += v cos(theta) dt,   y += v sin(theta) dt,   theta += w dt
 It is deliberately simple: no wheel slip, no acceleration limits, the person stands still and turns to face
 the robot (a cooperative subject). Commands act `sim.latency_steps` steps late, like the real robot reacting to a
-frame that is already ~0.1 s old (a high gain plus delay could overshoot; the simulator must show that). Its job is to check SIGNS and LOGIC, not to predict exact timings.
+frame that is already ~0.1 s old (a high gain plus delay could overshoot; the simulator must show that). Its job
+is to check SIGNS and LOGIC, not to predict exact timings.
 """
 
 from __future__ import annotations

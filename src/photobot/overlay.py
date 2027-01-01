@@ -131,7 +131,6 @@ def draw_framing(image: np.ndarray, m: Measurement, r: FramingResult, framing_cf
                scale=scale, thickness=2)
 
 
-
 # --------------------------------------------------------------- Phase 6/7: state, command arrow, run view
 
 STATE_COLOURS = {"SEARCH": (200, 200, 200), "SERVO": (255, 200, 0), "HOLD": (0, 220, 0), "CAPTURE": (0, 255, 0),
