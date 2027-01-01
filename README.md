@@ -7,7 +7,7 @@ when it loses the person**, on a stale camera frame, on the e-stop key, and on i
 Everything runs on a CPU: MediaPipe pose landmarks → measurements → framing score → state machine and
 proportional controller → safety gate → Kobuki base over USB.
 
-![block diagram](docs/report_assets/block_diagram.png)
+![block diagram](assets/block_diagram.png)
 
 ## Hardware
 
@@ -16,7 +16,7 @@ proportional controller → safety gate → Kobuki base over USB.
 | Robot base | Yujin Kobuki (TurtleBot 2 style), connected to the laptop by its USB cable (FTDI serial, 115200 baud) |
 | Camera | Orbbec Astra (USB, read through Orbbec's OpenNI2), mounted 34 cm above the floor, pointing almost level (~2° up) |
 | Laptop | Windows 11, CPU only (Ryzen 3, 8 GB RAM), with WSL2 Ubuntu 24.04; it rides on the robot |
-| No ROS | The robot has no computer of its own; the laptop talks to the base directly (see `docs/DECISIONS.md`) |
+| No ROS | The robot has no computer of its own; the laptop talks to the base directly |
 
 Any laptop webcam is enough for the dry run (no robot needed).
 
@@ -66,7 +66,7 @@ py -3.11 -m venv .venv
 
 **Driving the robot:** only with `--armed`, after typing `yes` at the prompt, with the robot on the floor in a
 clear area of at least 6 m × 3 m (the subject starts **2.5-5 m** away; the robot stops about 3.5 m from them) and one person ready at the
-e-stop. First time on a new machine: do the on-blocks tests in `docs/ROBOT_TESTS.md` (section A).
+e-stop. First time on a new machine: run `scripts/kobuki_check.py` first, and test with the wheels off the floor.
 
 **Keys** (program window selected): **SPACE** = e-stop (stops at once and stays stopped; press again to release),
 **n** = next run, **g / b** = the last photo is well / badly framed, **q** = quit. The robot's power switch is the
@@ -92,13 +92,12 @@ folder. The folder is created if it does not exist. `--session NAME` sets only t
 | `runNN/log.csv` | one row per loop: frame age, state, measurements, score, wanted and sent commands, safety rules |
 | `runNN/overlay.mp4`, `runNN/meta.json` | debug video; run details, result, full config used, git commit |
 
-Analysis: `scripts/plot_run.py --session NAME`, `scripts/summarize_tests.py --session NAME --judge`
-(→ `docs/TEST_RESULTS.md`), `scripts/failure_bundle.py --run sessions/NAME/runNN`.
+Analysis: `scripts/plot_run.py --session NAME`, `scripts/summarize_tests.py --session NAME --judge` (writes
+`docs/TEST_RESULTS.md`), `scripts/failure_bundle.py --run sessions/NAME/runNN`.
 
 ## Configuration
 All tunable values are in `config/default.yaml` (each with a one-line reason); `config/robot.yaml` overrides them
-for the robot (camera source, eased framing for the low camera). Every change and its evidence is in
-`docs/DECISIONS.md`; `docs/report_assets/parameters.md` lists them all.
+for the robot (camera source, eased framing for the low camera).
 
 ## Software versions
 Python 3.11.1 (Windows) and 3.12.3 (WSL Ubuntu 24.04.3). MediaPipe 1.4.0 (Pose Landmarker lite),
@@ -106,12 +105,15 @@ opencv-contrib-python 5.1.0.95, NumPy 2.4.6 / 2.5.5, PyYAML 6.0.5, matplotlib 3.
 (`requirements.txt`). Orbbec OpenNI2 2.3.0.88 runtime (downloaded by the setup script). Kobuki firmware 1.1.4,
 hardware 1.0.4. No ROS.
 
-## Third-party code and models (details: `docs/THIRD_PARTY.md`)
-- MediaPipe Pose Landmarker model (Google, Apache 2.0), downloaded by `scripts/download_model.py`.
-- Orbbec OpenNI2 runtime and udev rule (orbbec/ros_astra_camera, Apache 2.0), downloaded by the setup script.
-- Adapted code, marked in the source with `# --- adapted from … ---`: OpenCV camera-calibration tutorial
-  (`calibration.py`); Kobuki velocity → speed/radius conversion from kobuki_core `diff_drive.cpp` (BSD) (`kobuki.py`).
-- Followed, not copied: the Kobuki serial protocol specification; the OpenNI2 C API headers.
+## Third-party code and models
+- MediaPipe Pose Landmarker model (Google, Apache 2.0), pre-trained, downloaded by `scripts/download_model.py`.
+- Orbbec OpenNI2 runtime and udev rule (github.com/orbbec/ros_astra_camera, commit `210f530`, Apache 2.0),
+  downloaded by the setup script.
+- Adapted code, marked in the source with `# --- adapted from … ---`: OpenCV-Python tutorial
+  "Camera Calibration" (docs.opencv.org/4.x/dc/dbb/tutorial_py_calibration.html) in `calibration.py`; Kobuki
+  velocity → speed/radius conversion from `diff_drive.cpp` (github.com/kobuki-base/kobuki_core, BSD) in `kobuki.py`.
+- Followed, not copied: the Kobuki serial protocol specification (kobuki.readthedocs.io/en/devel/protocol.html); the
+  OpenNI2 C API headers.
 
 ## Known limitations
 - One person only; a second person or an arm in front of the subject is not detected as a problem.
@@ -121,13 +123,13 @@ hardware 1.0.4. No ROS.
   with "no one found". It does not reverse blindly (it has no rear sensor). Start the subject 2.5-5 m away.
 - With the low level camera the photo has the person in the upper part of the picture with floor below.
 - The distance shown assumes a 1.70 m person (it is logged, not used to steer).
-- Dim light and a bright window behind the person are expected to make pose detection less reliable; see the
-  test runs 7-8 in `docs/TEST_RESULTS.md` for what was actually measured.
-- If the program is killed outright, the base stops by itself only after about 2 s (measured on blocks, see
-  `docs/ROBOT_SETUP.md`); while the program runs, its 0.5 s watchdog stops it sooner. The power switch is the
+- Dim light and a bright window behind the person are expected to make pose detection less reliable. Only one
+  dim run was tested (run 19, passed).
+- If the program is killed outright, the base stops by itself only after about 2 s (measured on blocks); while the program runs, its 0.5 s watchdog stops it sooner. The power switch is the
   hardware stop.
 
-## Documentation
-`docs/DECISIONS.md` (every choice and parameter, with evidence), `docs/LEARNING_NOTES.md` (how each part works),
-`docs/ROBOT_SETUP.md` (robot facts), `docs/ROBOT_TESTS.md` (hardware test runbook), `docs/TEST_RESULTS.md`,
-`docs/DEMO.md`, `docs/THIRD_PARTY.md`, `docs/report_assets/`.
+## Test evidence
+The 21 laboratory runs of 22 December 2026 are in `sessions/photos10/` (runs 1, 2, 4, 6, 12, 13, 15, 17, 18, 19) and
+`sessions/photos10_other_runs/` (the other 11, and the contact sheet of all 21). Each run has its photo, `log.csv` and
+`meta.json`. Result: 12 of 18 framing attempts passed (67%), leaving out two aborted launches (5, 16) and the safety
+test (20). Run 12 is the failure analysed in the report.

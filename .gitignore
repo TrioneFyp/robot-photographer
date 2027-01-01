@@ -20,3 +20,13 @@ Thumbs.db
 # Regression frames show team members: images stay local (team decision), labels.csv is committed
 data/labeled_frames/*.jpg
 data/labeled_frames/*.png
+
+# Working notes, report files and video: kept locally, not part of the code submission
+/docs/
+/video/
+
+# Sessions: only the 21 laboratory runs used as test evidence in the report are committed
+/sessions/*
+!/sessions/.gitkeep
+!/sessions/photos10/
+!/sessions/photos10_other_runs/
