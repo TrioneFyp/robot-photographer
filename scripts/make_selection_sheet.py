@@ -3,11 +3,11 @@
 The normal contact sheet (app.py) shows every run of a session. This one shows the runs that are in the session
 folder now, passes first, and prints where they came from, so nobody can mistake it for the success rate.
 
-Usage (the sheet in sessions/photos10 was made with exactly this):
+Example (it replaces the contact_sheet.jpg of that session):
     python scripts/make_selection_sheet.py --session photos10 --passes 1 2 4 6 13 17 18 19 --fails 12 15 --title
         "10 selected runs of 21. Full session: 12 of 18 framing attempts passed"      (all on one line)
 
---passes: runs a human judged good from the photo (report, Table 2). A run that failed the automatic checks
+--passes: runs a human judged good from the photo (report, Table 3). A run that failed the automatic checks
 (photo within 30 s, nothing cut) is refused.
 """
 

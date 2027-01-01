@@ -129,7 +129,6 @@ hardware 1.0.4. No ROS.
   hardware stop.
 
 ## Test evidence
-The 21 laboratory runs of 22 December 2026 are in `sessions/photos10/` (runs 1, 2, 4, 6, 12, 13, 15, 17, 18, 19) and
-`sessions/photos10_other_runs/` (the other 11, and the contact sheet of all 21). Each run has its photo, `log.csv` and
-`meta.json`. Result: 12 of 18 framing attempts passed (67%), leaving out two aborted launches (5, 16) and the safety
+The 21 laboratory runs of 22 December 2026 are in `sessions/photos10/`, with a contact sheet and a table
+of results. Each run has its photo, `log.csv` and `meta.json`. Result: 12 of 18 framing attempts passed (67%), leaving out two aborted launches (5, 16) and the safety
 test (20). Run 12 is the failure analysed in the report.

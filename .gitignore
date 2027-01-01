@@ -29,4 +29,3 @@ data/labeled_frames/*.png
 /sessions/*
 !/sessions/.gitkeep
 !/sessions/photos10/
-!/sessions/photos10_other_runs/
