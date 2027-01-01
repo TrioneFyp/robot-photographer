@@ -4,10 +4,6 @@ Role in the pipeline: gets colour frames from the robot's Astra camera. The plai
 webcam (UVC) interface, so OpenCV cannot open it; its colour stream is only available through Orbbec's OpenNI2
 driver (installed by scripts/wsl/setup_astra.sh into ~/orbbec_openni2).
 
-Why our own wrapper instead of the `primesense` package: primesense (2013, written for OpenNI 2.2) crashed with
-heap corruption on stream creation against Orbbec's OpenNI2 build, while these direct calls worked first time
-(colour 640x480 @ ~30 fps). See docs/DECISIONS.md. We only need ~8 C functions, so a small wrapper is simpler
-to explain than debugging an unmaintained package.
 
 C API reference: OpenNI2 `OniCAPI.h` / `OniCTypes.h` (function names and struct layouts used below).
 """

@@ -6,8 +6,6 @@ Role in the pipeline: one small, separate place to audit. Whatever the controlle
   2. newest frame older than safety.stale_frame_s    -> zero (we would be reacting to the past)
   3. state LOST_STOP / CAPTURE / DONE / FAIL         -> zero
   4. person missing > safety.lost_timeout_s while tracking -> zero (belt and braces with the state machine)
-  5. LiDAR on and an obstacle closer than lidar_stop_m in front -> no forward motion
-  6. caps: |linear| <= max_lin, |angular| <= max_ang; NaN / infinity -> zero
 It returns the safe command and the names of the rules that fired (logged and shown on screen).
 """
 

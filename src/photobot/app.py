@@ -110,7 +110,7 @@ class PhotoApp:
         number = self.next_run_number()
         run_dir = self.session_dir / f"run{number:02d}"
         logger = RunLogger(run_dir, video_fps=self.cfg.loop.target_hz, save_video=self.cfg.logging.save_overlay_video)
-        self.sm.reset()
+        self.sm.reset()  # TRIGGER: new run -> state machine restarts
         self.smoother.reset()
         self.run = Run(number, run_dir, logger, dict(info or {}), time.time())
         return self.run
@@ -122,11 +122,11 @@ class PhotoApp:
         run.end_state, run.end_note = state, note
         if run.photo is None and run.last_frame is not None:     # failed run: keep its last frame, labelled FAIL
             name = C.photo_filename(run.number, time.time(), None, fail=True)
-            C.save_run_photo(self.photos_dir, name, run.last_frame, None)
+            C.save_run_photo(self.photos_dir, name, run.last_frame, None)  # TRIGGER: failed run -> save last frame as FAIL
         run.logger.close()
         self._write_meta(run)
         self.last_run = run
-        self.update_contact_sheet()
+        self.update_contact_sheet()  # TRIGGER: run ended -> rebuild contact sheet
 
     def judge(self, good: bool) -> Optional[int]:
         """The human's verdict on the last finished run's photo (keys g / b). Returns the run number."""
@@ -192,7 +192,7 @@ class PhotoApp:
 
     def no_frame(self) -> None:
         """A live camera gave nothing this loop: stop (the safety gate would say 'stale frame' anyway)."""
-        self.sink.send(Command.stop("no frame"))
+        self.sink.send(Command.stop("no frame"))  # TRIGGER: no camera frame -> stop
 
     def step(self, frame: Frame, landmarks: Landmarks) -> StepResult:
         cfg, now = self.cfg, self.clock()
@@ -202,13 +202,13 @@ class PhotoApp:
             self.fps = inst if self.fps == 0 else 0.8 * self.fps + 0.2 * inst
         self._last_frame_t = frame.t_capture
 
-        raw = measure(landmarks, cfg.framing, W / H)
-        m = with_distance(self.smoother.update(raw), self.calib, cfg.person.assumed_height_m, H)
-        d = self.sm.update(m, frame.t_capture)
+        raw = measure(landmarks, cfg.framing, W / H)  # TRIGGER: measure person
+        m = with_distance(self.smoother.update(raw), self.calib, cfg.person.assumed_height_m, H)  # TRIGGER: smooth + distance
+        d = self.sm.update(m, frame.t_capture)  # TRIGGER: state machine: score, state, command
         frame_age = now - frame.t_capture
         missing = self.sm.missing_s(frame.t_capture)
-        safe, fired = self.gate.filter(d.command, d.info.state, frame_age, missing)
-        self.sink.send(safe)
+        safe, fired = self.gate.filter(d.command, d.info.state, frame_age, missing)  # TRIGGER: safety gate
+        self.sink.send(safe)  # TRIGGER: safe command -> wheels (or print)
         sink_rules = list(getattr(self.sink, "fired", []) or [])
 
         view = frame.image.copy()
@@ -232,9 +232,9 @@ class PhotoApp:
         if run is not None and run.end_state is None:
             if run.t_start is None:
                 run.t_start, t_run = frame.t_capture, 0.0
-            if d.shoot:
+            if d.shoot:  # TRIGGER: state machine says take photo
                 name = C.photo_filename(run.number, time.time(), d.framing.score)
-                shot = C.save_run_photo(self.photos_dir, name, frame.image, view)
+                shot = C.save_run_photo(self.photos_dir, name, frame.image, view)  # TRIGGER: photo saved
                 run.photo, run.time_to_shot = shot, t_run
                 run.score_at_shot, run.n_cut_at_shot = d.framing.score, m.n_cut
             run.logger.log({
@@ -251,7 +251,7 @@ class PhotoApp:
             run.logger.video(view)
             run.frames += 1
             run.last_frame = frame.image
-            if d.info.state in FINAL_STATES:
+            if d.info.state in FINAL_STATES:  # TRIGGER: DONE / FAIL -> run ends
                 self.end_run(d.info.state, d.info.note)
 
         run_over = run is None or run.end_state is not None
@@ -271,7 +271,7 @@ class PhotoApp:
         self.closed = True
         stop = Command.stop(note)
         try:
-            self.sink.send(stop)
+            self.sink.send(stop)  # TRIGGER: program exit -> stop
         finally:
             run = self.run
             if run is not None and run.end_state is None:
@@ -290,33 +290,33 @@ def run_loop(app: PhotoApp, source, detector, ask_run_info: Callable[[int], dict
     period = 1.0 / app.cfg.loop.target_hz
     n = 0
     try:
-        app.start_run(ask_run_info(app.next_run_number()))
+        app.start_run(ask_run_info(app.next_run_number()))  # TRIGGER: first run starts
         while max_frames is None or n < max_frames:
             t0 = time.monotonic()
-            frame = source.read()
+            frame = source.read()  # TRIGGER: new camera frame
             if frame is None:
                 if is_file:
                     break                      # end of the clip
-                app.no_frame()
+                app.no_frame()  # TRIGGER: no frame -> stop
                 if show:
                     cv2.waitKey(1)
                 continue
             frame = app.prepare(frame)
-            res = app.step(frame, detector.detect(frame))
+            res = app.step(frame, detector.detect(frame))  # TRIGGER: pose detection, then full pipeline
             n += 1
             key = -1
             if show:
                 cv2.imshow(window, res.view)
                 key = cv2.waitKey(1) & 0xFF
-            if key == ord("q"):
+            if key == ord("q"):  # TRIGGER: q -> quit
                 break
-            if key == ord(" "):
+            if key == ord(" "):  # TRIGGER: SPACE -> e-stop on / off
                 print("E-STOP", "LATCHED" if app.gate.toggle_estop() else "released")
-            if key in (ord("g"), ord("b")):
+            if key in (ord("g"), ord("b")):  # TRIGGER: g / b -> judge photo
                 judged = app.judge(key == ord("g"))
                 if judged is not None:
                     print(f"run {judged:02d} judged {'GOOD' if key == ord('g') else 'BAD'}")
-            if key == ord("n"):
+            if key == ord("n"):  # TRIGGER: n -> next run
                 app.sink.send(Command.stop("waiting for the next run"))
                 app.start_run(ask_run_info(app.next_run_number()))
             if res.shot is not None:
@@ -325,7 +325,7 @@ def run_loop(app: PhotoApp, source, detector, ask_run_info: Callable[[int], dict
             if spare > 0 and not is_file:
                 time.sleep(spare)
     finally:
-        app.close("end of clip" if is_file else "program exit")
+        app.close("end of clip" if is_file else "program exit")  # TRIGGER: any exit -> stop robot
         if show:
             cv2.destroyAllWindows()
 
