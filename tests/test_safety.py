@@ -72,6 +72,13 @@ def test_lidar_blocks_forward_only():
     assert ok(gate(lidar_enabled=False), lidar=0.2)[0].linear == 0.1     # off until Phase 8 confirms it
 
 
+def test_lidar_block_still_allows_turning():
+    """An obstacle in front removes the forward part only, so the robot can still turn to face the person."""
+    out, fired = ok(gate(lidar_enabled=True), cmd=FAST, lidar=CFG.safety.lidar_stop_m - 0.01)
+    assert out.linear == 0.0 and out.angular == FAST.angular
+    assert len(fired) == 1 and fired[0].startswith("obstacle")
+
+
 def test_caps_and_non_finite():
     out, fired = ok(gate(), cmd=Command(5.0, -9.0))
     assert out.linear == CFG.control.max_lin and out.angular == -CFG.control.max_ang and "speed cap" in fired
