@@ -154,6 +154,19 @@ def test_lost_stop_back_to_servo_when_person_returns_in_time():
     assert d.framing.good_streak <= CFG.control.confirm_frames   # old good frames do not count
 
 
+def test_lost_stop_ignores_a_flickering_detection():
+    """A person seen for too few frames in a row (e.g. a false detection) must not start the robot again."""
+    r = Run()
+    r.feed(FAR)
+    r.feed(NOBODY, int(CFG.safety.lost_timeout_s / DT) + 1)
+    assert r.state is State.LOST_STOP
+    for _ in range(2):                              # twice: the streak must restart after each gap, not add up
+        for m in [FAR] * (CFG.control.confirm_frames - 1) + [NOBODY]:
+            d = r.feed(m)
+            assert r.state is State.LOST_STOP
+            assert d.command.linear == 0 and d.command.angular == 0
+
+
 def test_lost_stop_fails_after_reacquire_window():
     r = Run()
     r.feed(FAR)
