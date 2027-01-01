@@ -25,6 +25,7 @@ CFG = replace(BASE, logging=replace(BASE.logging, save_overlay_video=False))
 BLANK = np.full((480, 640, 3), 128, np.uint8)
 
 
+# remembers every command instead of moving a robot
 class FakeSink:
     def __init__(self):
         self.sent: list[Command] = []
@@ -37,6 +38,7 @@ class FakeSink:
         self.closed = True
 
 
+# a fake clock that the test controls
 class Clock:
     def __init__(self):
         self.t = 0.0
@@ -62,11 +64,13 @@ def drive(app: PhotoApp, sim: Simulation, clock: Clock, seconds: float) -> list:
     return results
 
 
+# build the app with fake parts
 def new_app(tmp_path, cfg=CFG, sink=None):
     clock = Clock()
     return PhotoApp(cfg, sink or FakeSink(), tmp_path / "sess", clock=clock), clock
 
 
+# a good run saves all its files
 def test_full_run_gives_photo_log_meta_and_contact_sheet(tmp_path):
     app, clock = new_app(tmp_path)
     app.start_run({"person": "sim", "start_position": "3.6 m straight", "lighting": "sim"})
@@ -88,6 +92,7 @@ def test_full_run_gives_photo_log_meta_and_contact_sheet(tmp_path):
     assert app.sheet_entries()[0].verdict == "PASS"
 
 
+# no person: the run fails
 def test_nobody_in_view_fails_and_keeps_the_last_frame(tmp_path):
     app, clock = new_app(tmp_path)
     app.start_run()
@@ -104,6 +109,7 @@ def test_nobody_in_view_fails_and_keeps_the_last_frame(tmp_path):
     assert [e.verdict for e in app.sheet_entries()] == ["FAIL"]
 
 
+# closing the program stops the robot
 def test_close_sends_and_logs_a_zero_command(tmp_path):
     sink = FakeSink()
     app, clock = new_app(tmp_path, sink=sink)
@@ -119,6 +125,7 @@ def test_close_sends_and_logs_a_zero_command(tmp_path):
     assert len([c for c in sink.sent if c.reason == "program exit"]) == 0
 
 
+# run numbers keep counting up
 def test_new_run_aborts_the_current_one_and_numbers_continue_across_program_starts(tmp_path):
     app, clock = new_app(tmp_path)
     app.start_run()
@@ -131,6 +138,7 @@ def test_new_run_aborts_the_current_one_and_numbers_continue_across_program_star
     assert app2.next_run_number() == 3
 
 
+# e-stop keeps the robot still
 def test_estop_zeroes_every_command(tmp_path):
     app, clock = new_app(tmp_path)
     app.gate.toggle_estop()
@@ -140,6 +148,7 @@ def test_estop_zeroes_every_command(tmp_path):
     assert "E-STOP" in read_log(tmp_path / "sess" / "run01" / "log.csv")[5]["safety_rules"]
 
 
+# the robot stops even after an error
 def test_run_loop_closes_on_errors(tmp_path):
     sink = FakeSink()
     app, _ = new_app(tmp_path, sink=sink)
@@ -163,6 +172,7 @@ def test_run_loop_closes_on_errors(tmp_path):
     assert sink.closed and sink.sent[-1].linear == 0 and app.closed
 
 
+# the main loop works with a recorded clip
 def test_run_loop_with_a_clip_like_source(tmp_path):
     app, _ = new_app(tmp_path, cfg=BASE)            # with overlay video
 
@@ -185,6 +195,7 @@ def test_run_loop_with_a_clip_like_source(tmp_path):
 
 # --- logger, contact sheet, verdict --------------------------------------------------------------------
 
+# how values are written to the CSV
 def test_logger_cells_and_unknown_columns(tmp_path):
     log = RunLogger(tmp_path / "r", video_fps=10, save_video=False)
     log.log({"t": 0.123456, "h": math.nan, "cut_parts": ["head top", "left foot"], "detected": True})
@@ -196,6 +207,7 @@ def test_logger_cells_and_unknown_columns(tmp_path):
     assert row["detected"] == "1"
 
 
+# contact sheet has the right size
 def test_contact_sheet_grid(tmp_path):
     import cv2
     paths = []
@@ -208,6 +220,7 @@ def test_contact_sheet_grid(tmp_path):
     assert sheet.shape == (2 * (240 + C.CAPTION_H), 4 * 320, 3)
 
 
+# photo names and PASS / FAIL
 def test_photo_filename_and_verdict():
     import time
     t = time.mktime((2026, 12, 22, 14, 15, 2, 0, 0, -1))

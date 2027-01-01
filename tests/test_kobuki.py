@@ -19,21 +19,25 @@ KCFG = load_config().kobuki
 
 # --- packets -------------------------------------------------------------------------------------------
 
+# exact bytes of a drive command
 def test_base_control_bytes():
     # straight at 200 mm/s: AA 55 | len 6 | id 1, sub-len 4, C8 00, 00 00 | XOR(06 01 04 C8 00 00 00) = CB
     assert K.base_control(200, 0) == bytes.fromhex("AA 55 06 01 04 C8 00 00 00 CB")
 
 
+# negative speeds are encoded correctly
 def test_negative_values_are_signed_int16_low_byte_first():
     pkt = K.base_control(-100, -200)
     assert struct.unpack("<hh", pkt[5:9]) == (-100, -200)
     assert K.checksum(pkt[2:-1]) == pkt[-1]
 
 
+# huge values are limited
 def test_values_are_clamped_to_int16():
     assert struct.unpack("<hh", K.base_control(1e9, -1e9)[5:9]) == (32767, -32768)
 
 
+# version request and sound commands
 def test_request_extra_and_sound():
     assert K.request_extra(0x0B)[3:7] == bytes([9, 2, 0x0B, 0x00])
     assert K.sound_sequence(K.SOUND_ERROR)[3:6] == bytes([4, 1, 4])
@@ -41,17 +45,20 @@ def test_request_extra_and_sound():
 
 # --- velocity -> speed / radius (ROS: + forward, + turn left) -------------------------------------------
 
+# driving straight
 def test_straight():
     assert K.speed_radius(0.1, 0.0) == (100, 0)
     assert K.speed_radius(-0.05, 0.0) == (-50, 0)
 
 
+# turning on the spot
 def test_turn_on_the_spot_left_and_right():
     # each wheel moves at w * b / 2 = 0.2 * 0.23 / 2 = 0.023 m/s
     assert K.speed_radius(0.0, 0.2) == (23, 1)
     assert K.speed_radius(0.0, -0.2) == (-23, 1)
 
 
+# driving on a curve
 def test_arcs():
     # forward + left: circle centre on the left (radius +200 mm), outer wheel speed (200 + 115) * 0.5
     assert K.speed_radius(0.1, 0.5) == (157, 200)
@@ -59,6 +66,7 @@ def test_arcs():
     assert K.speed_radius(-0.1, 0.5) == (-157, -200)       # backwards
 
 
+# very large radius is limited
 def test_very_gentle_turn_clamps_radius():
     speed, radius = K.speed_radius(0.1, 0.00011)
     assert radius == 32767 and speed > 0
@@ -66,15 +74,18 @@ def test_very_gentle_turn_clamps_radius():
 
 # --- feedback parsing ----------------------------------------------------------------------------------
 
+# build fake sensor data
 def basic(bumper=0, wheel_drop=0, cliff=0, left=1000, right=2000, battery=167, ts=42) -> bytes:
     data = struct.pack("<HBBBHHbbBBBB", ts, bumper, wheel_drop, cliff, left, right, -5, 7, 0, 0, battery, 0)
     return bytes([K.FB_BASIC_SENSORS, 15]) + data
 
 
+# wrap data into a packet
 def feedback(*subs: bytes) -> bytes:
     return K.packet(*subs)
 
 
+# read the sensor values
 def test_basic_sensors_parse():
     s = K.BasicSensors.parse(basic(bumper=0x02, wheel_drop=0x01, left=65535)[2:])
     assert s.battery_v == pytest.approx(16.7) and s.bumper == 2 and s.wheel_drop == 1
@@ -82,6 +93,7 @@ def test_basic_sensors_parse():
     assert "centre" in s.summary() and "right" in s.summary()
 
 
+# parser survives bad input
 def test_parser_handles_garbage_split_and_bad_checksum():
     good = feedback(basic(left=1), bytes([3, 3, 0, 0, 0]))         # basic sensors + docking IR
     bad = bytearray(feedback(basic(left=2)))
@@ -93,6 +105,7 @@ def test_parser_handles_garbage_split_and_bad_checksum():
     assert all(K.BasicSensors.parse(pk[1]).left_encoder == 1 and 3 in pk for pk in out)
 
 
+# read version numbers and ID
 def test_versions_and_udid():
     base = K.KobukiBase("fake")
     base.handle_bytes(feedback(bytes([10, 4, 4, 1, 1, 0]), bytes([11, 4, 0, 2, 1, 0]),
@@ -100,12 +113,14 @@ def test_versions_and_udid():
     assert base.hardware_version == "1.1.4" and base.firmware_version == "1.2.0" and base.udid == "1-2-3"
 
 
+# encoder counter wraps around
 def test_encoder_delta_wraps():
     assert K.encoder_delta(65530, 5) == 11
     assert K.encoder_delta(5, 65530) == -11
     assert K.encoder_delta(100, 300) == 200
 
 
+# reading works with a fake port
 def test_base_reads_from_a_fake_serial_port():
     chunks = [feedback(basic(battery=150))[:7], feedback(basic(battery=150))[7:]]
 
@@ -137,6 +152,7 @@ def test_base_reads_from_a_fake_serial_port():
 
 # --- KobukiSink ----------------------------------------------------------------------------------------
 
+# a fake robot base for the sink tests
 class FakeBase:
     def __init__(self, **sensor_bits):
         self.sensors = K.BasicSensors.parse(basic(**sensor_bits)[2:])
@@ -150,6 +166,7 @@ class FakeBase:
         self.written.append(b)
 
 
+# a fake clock that the test controls
 class Clock:
     def __init__(self):
         self.t = 100.0
@@ -158,15 +175,18 @@ class Clock:
         return self.t
 
 
+# a Kobuki sink on the fake base
 def sink(base=None, **cfg):
     clock = Clock()
     return KobukiSink(base or FakeBase(), replace(KCFG, **cfg), armed=True, clock=clock, start_thread=False), clock
 
 
+# the last command written, as (speed, radius)
 def sent(base: FakeBase) -> tuple[int, int]:
     return struct.unpack("<hh", base.written[-1][5:9])
 
 
+# no driving without --armed
 def test_refuses_without_armed():
     with pytest.raises(PermissionError):
         KobukiSink(FakeBase(), KCFG, armed=False, start_thread=False)
@@ -174,10 +194,12 @@ def test_refuses_without_armed():
         make_sink("kobuki", load_config(), armed=False)
 
 
+# default sink only prints
 def test_make_sink_default_is_print():
     assert type(make_sink("print", load_config())).__name__ == "PrintSink"
 
 
+# command is converted and sent
 def test_sends_the_command_as_speed_and_radius():
     s, _ = sink()
     s.send(Command(0.0, 0.2))
@@ -185,6 +207,7 @@ def test_sends_the_command_as_speed_and_radius():
     assert sent(s.base) == (23, 1) and s.fired == []
 
 
+# watchdog stops the robot
 def test_watchdog_zeroes_when_the_program_stops_sending():
     s, clock = sink()
     s.send(Command(0.1, 0.0))
@@ -196,6 +219,7 @@ def test_watchdog_zeroes_when_the_program_stops_sending():
     assert sent(s.base) == (0, 0) and s.fired[0].startswith("watchdog")
 
 
+# no sensor data: stop
 def test_no_feedback_from_base_stops():
     s, _ = sink()
     s.send(Command(0.1, 0.0))
@@ -204,6 +228,7 @@ def test_no_feedback_from_base_stops():
     assert sent(s.base) == (0, 0)
 
 
+# lifted robot stops
 def test_wheel_drop_stops_unless_disabled_for_blocks():
     s, _ = sink(FakeBase(wheel_drop=0x03))
     s.send(Command(0.0, 0.2))
@@ -215,6 +240,7 @@ def test_wheel_drop_stops_unless_disabled_for_blocks():
     assert sent(s.base) == (23, 1)
 
 
+# bumper: only backing is allowed
 @pytest.mark.parametrize("sensor", [{"bumper": 0x02}, {"cliff": 0x04}])
 def test_bumper_or_cliff_blocks_forward_but_allows_backing_away(sensor):
     s, _ = sink(FakeBase(**sensor))
@@ -226,6 +252,7 @@ def test_bumper_or_cliff_blocks_forward_but_allows_backing_away(sensor):
     assert sent(s.base) == (-50, 0)
 
 
+# speed limits and invalid numbers
 def test_hard_limits_and_nan():
     s, _ = sink()
     s.send(Command(1.0, 0.0))
@@ -236,6 +263,7 @@ def test_hard_limits_and_nan():
     assert sent(s.base) == (0, 0)
 
 
+# closing sends stop several times
 def test_close_sends_zero_several_times():
     s, _ = sink()
     s.send(Command(0.1, 0.0))

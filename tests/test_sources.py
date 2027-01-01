@@ -44,6 +44,7 @@ def clip(tmp_path_factory) -> Path:
     return path
 
 
+# read every frame from a source
 def read_all(source) -> list:
     frames = []
     while (frame := source.read()) is not None:
@@ -53,6 +54,7 @@ def read_all(source) -> list:
 
 # --- VideoFileSource -------------------------------------------------------------------------------
 
+# no frames are missed
 def test_video_file_counts_every_frame(clip):
     with VideoFileSource(clip, realtime=False) as src:
         frames = read_all(src)
@@ -61,6 +63,7 @@ def test_video_file_counts_every_frame(clip):
     assert [f.index for f in frames] == list(range(N_FRAMES))
 
 
+# frame order and size
 def test_video_file_frames_in_order_and_correct_size(clip):
     with VideoFileSource(clip) as src:
         frames = read_all(src)
@@ -70,6 +73,7 @@ def test_video_file_frames_in_order_and_correct_size(clip):
     assert brightness == pytest.approx([8 * i for i in range(N_FRAMES)], abs=6)
 
 
+# time always goes forward
 def test_video_file_timestamps_strictly_increase(clip):
     clock = FakeClock()
     with VideoFileSource(clip, clock=clock) as src:
@@ -79,6 +83,7 @@ def test_video_file_timestamps_strictly_increase(clip):
     assert times[1] - times[0] == pytest.approx(1 / FPS)
 
 
+# early: wait
 def test_video_file_realtime_waits_when_program_is_early(clip):
     clock = FakeClock()
     with VideoFileSource(clip, realtime=True, clock=clock, sleep=clock.sleep) as src:
@@ -87,6 +92,7 @@ def test_video_file_realtime_waits_when_program_is_early(clip):
     assert clock.sleeps == [pytest.approx(1 / FPS)]  # waited one frame period before frame 1
 
 
+# late: skip frames
 def test_video_file_realtime_skips_when_program_is_late(clip):
     clock = FakeClock()
     with VideoFileSource(clip, realtime=True, clock=clock, sleep=clock.sleep) as src:
@@ -97,6 +103,7 @@ def test_video_file_realtime_skips_when_program_is_late(clip):
         assert src.dropped == 14  # frames 1..14 were skipped, like a live camera would
 
 
+# missing file is an error
 def test_video_file_missing_raises(tmp_path):
     with pytest.raises(RuntimeError, match="not found"):
         VideoFileSource(tmp_path / "nope.mp4").open()
@@ -104,6 +111,7 @@ def test_video_file_missing_raises(tmp_path):
 
 # --- LatestFrameReader -----------------------------------------------------------------------------
 
+# old frames are dropped
 def test_latest_frame_reader_returns_newest_and_counts_dropped():
     counter = {"n": 0}
 
@@ -126,6 +134,7 @@ def test_latest_frame_reader_returns_newest_and_counts_dropped():
     assert second.t_capture > first.t_capture
 
 
+# no repeated frames
 def test_latest_frame_reader_never_returns_same_frame_twice():
     release = threading.Event()
     calls = {"n": 0}
@@ -149,6 +158,7 @@ def test_latest_frame_reader_never_returns_same_frame_twice():
 
 # --- make_source -----------------------------------------------------------------------------------
 
+# config gives a webcam source
 def test_make_source_webcam_from_config():
     cfg = load_config()
     src = make_source(cfg)
@@ -159,6 +169,7 @@ def test_make_source_webcam_from_config():
     assert src._read_timeout_s < cfg.safety.stale_frame_s
 
 
+# robot config gives the Astra
 def test_make_source_robot_is_astra_with_safe_timeout():
     cfg = load_config(DEFAULT_CONFIG_PATH, ROBOT_CONFIG_PATH)
     src = make_source(cfg)
@@ -190,6 +201,7 @@ class FakeAstra:
         self.closed = True
 
 
+# stopped camera gives None
 def test_openni2_source_delivers_frames_then_none_when_camera_stops():
     fake = FakeAstra(n_frames=3)
     src = OpenNI2Source(camera=fake, read_timeout_s=0.1)
@@ -203,6 +215,7 @@ def test_openni2_source_delivers_frames_then_none_when_camera_stops():
     assert fake.closed
 
 
+# open errors are reported
 def test_openni2_source_open_failure_is_reported():
     class BrokenAstra(FakeAstra):
         def open(self):
@@ -212,10 +225,12 @@ def test_openni2_source_open_failure_is_reported():
         OpenNI2Source(camera=BrokenAstra(0)).open()
 
 
+# a file path gives a video source
 def test_make_source_file(clip):
     assert isinstance(make_source(load_config(), file_path=clip), VideoFileSource)
 
 
+# read needs open first
 def test_read_before_open_raises(clip):
     with pytest.raises(RuntimeError, match="before open"):
         VideoFileSource(clip).read()

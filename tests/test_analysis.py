@@ -21,6 +21,7 @@ BLANK = np.full((480, 640, 3), 128, np.uint8)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 
+# a fake sink that ignores commands
 class Sink:
     def send(self, cmd: Command) -> None:
         pass
@@ -29,6 +30,7 @@ class Sink:
         pass
 
 
+# make a simulated run to analyse
 def simulate(app: PhotoApp, sim: Simulation, clock: list, seconds: float) -> None:
     dt = CFG.sim.dt_s
     for i in range(int(seconds / dt)):
@@ -43,6 +45,7 @@ def simulate(app: PhotoApp, sim: Simulation, clock: list, seconds: float) -> Non
             break
 
 
+# a temporary session folder with two runs
 @pytest.fixture(scope="module")
 def session(tmp_path_factory) -> Path:
     clock = [0.0]
@@ -56,6 +59,7 @@ def session(tmp_path_factory) -> Path:
     return sess
 
 
+# runs load with the right states
 def test_load_and_states(session):
     runs = A.session_runs(session)
     assert [r.number for r in runs] == [1, 2]
@@ -65,6 +69,7 @@ def test_load_and_states(session):
     assert A.state_changes(["A", "A", "B", "B", "C"]) == [2, 4]
 
 
+# pass status and results table
 def test_pass_status_and_table(session):
     runs = A.session_runs(session)
     assert A.pass_status(runs[0].meta) == "NOT JUDGED" and A.pass_status(runs[1].meta) == "FAIL"
@@ -75,6 +80,7 @@ def test_pass_status_and_table(session):
     assert "Success rate: 1/2 runs passed (50 %)" in table and "| PASS |" in table
 
 
+# find the failure point and key frames
 def test_failure_row_and_key_frames(session):
     run = A.session_runs(session)[1]
     k = A.failure_row(run)
@@ -83,6 +89,7 @@ def test_failure_row_and_key_frames(session):
     assert rows[0] == 0 and len(rows) <= 5 and all(i < len(run.rows) for i in rows)
 
 
+# plot and failure bundle files are created
 def test_plot_and_failure_bundle(session):
     import failure_bundle
     run = A.session_runs(session)[1]
@@ -94,6 +101,7 @@ def test_plot_and_failure_bundle(session):
     assert "Which stage went wrong" in (out / "bundle.md").read_text(encoding="utf-8")
 
 
+# text to number, and number to text
 def test_num_and_fmt():
     assert math.isnan(A.num("")) and A.num("0.5") == 0.5
     assert A.fmt(None) == "-" and A.fmt(math.nan) == "-" and A.fmt(2.345, ".2f") == "2.35"

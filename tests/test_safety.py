@@ -18,20 +18,24 @@ CFG = load_config()
 FAST = Command(0.1, 0.3, "servo")
 
 
+# a new safety gate
 def gate(**safety) -> SafetyGate:
     from dataclasses import replace
     return SafetyGate(replace(CFG.safety, **safety), CFG.control)
 
 
+# run the gate with normal values unless changed
 def ok(g: SafetyGate, cmd: Command = FAST, state="SERVO", age=0.05, missing=0.0, lidar=None):
     return g.filter(cmd, state, age, missing, lidar)
 
 
+# a safe command is not changed
 def test_normal_command_passes_unchanged():
     out, fired = ok(gate())
     assert (out.linear, out.angular) == (0.1, 0.3) and fired == []
 
 
+# e-stop on and off
 def test_estop_latches_and_releases_with_a_second_press():
     g = gate()
     g.toggle_estop()
@@ -43,28 +47,33 @@ def test_estop_latches_and_releases_with_a_second_press():
     assert ok(g)[0].linear == 0.1
 
 
+# old frame: stop
 def test_stale_frame_stops():
     out, fired = ok(gate(), age=CFG.safety.stale_frame_s + 0.01)
     assert out.linear == out.angular == 0 and fired[0].startswith("stale frame")
     assert ok(gate(), age=math.inf)[0].linear == 0  # no frame ever
 
 
+# some states never move
 @pytest.mark.parametrize("state", ["LOST_STOP", "CAPTURE", "DONE", "FAIL", None])
 def test_stopped_states_give_zero(state):
     out, _ = ok(gate(), state=state)
     assert out.linear == out.angular == 0
 
 
+# backup lost-person stop
 def test_person_missing_while_tracking_stops_even_if_state_machine_did_not():
     out, fired = ok(gate(), state="SERVO", missing=CFG.safety.lost_timeout_s + 0.01)
     assert out.linear == out.angular == 0 and fired[0].startswith("person missing")
 
 
+# searching may turn
 def test_search_may_turn_without_a_person():
     out, _ = ok(gate(), cmd=Command(0, 0.3, "searching"), state="SEARCH", missing=math.inf)
     assert out.angular == 0.3
 
 
+# obstacle blocks only forward motion
 def test_lidar_blocks_forward_only():
     g = gate(lidar_enabled=True)
     assert ok(g, lidar=0.2)[0].linear == 0.0
@@ -79,6 +88,7 @@ def test_lidar_block_still_allows_turning():
     assert len(fired) == 1 and fired[0].startswith("obstacle")
 
 
+# limits and invalid numbers
 def test_caps_and_non_finite():
     out, fired = ok(gate(), cmd=Command(5.0, -9.0))
     assert out.linear == CFG.control.max_lin and out.angular == -CFG.control.max_ang and "speed cap" in fired
@@ -86,6 +96,7 @@ def test_caps_and_non_finite():
     assert out.linear == 0 and out.angular == 0 and "non-finite command" in fired
 
 
+# the gate never adds speed
 def test_property_output_never_bigger_than_input_or_caps():
     rng = np.random.default_rng(0)
     states = ["SEARCH", "SERVO", "HOLD", "CAPTURE", "LOST_STOP", "DONE", "FAIL"]
@@ -103,12 +114,14 @@ def test_property_output_never_bigger_than_input_or_caps():
 
 # --- PrintSink ---------------------------------------------------------------------------------------
 
+# commands in words
 def test_describe():
     assert describe(Command(0.08, 0.25)) == "turn LEFT 0.25 rad/s, FORWARD 0.08 m/s"
     assert describe(Command(-0.05, -0.1)) == "turn RIGHT 0.10 rad/s, BACK 0.05 m/s"
     assert describe(Command.stop("x")) == "STOP"
 
 
+# dry run does not flood the screen
 def test_print_sink_prints_changes_not_every_loop():
     t = [0.0]
     out = io.StringIO()

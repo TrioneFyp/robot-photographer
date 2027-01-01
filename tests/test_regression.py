@@ -18,6 +18,7 @@ MODEL = CFG.resolve_path(CFG.pose.model_path)
 MIN_AGREEMENT = 0.90
 
 
+# labels are saved and read back
 def test_label_file_round_trip(tmp_path):
     write_label(tmp_path, "webcam_1.jpg", "turn left")
     write_label(tmp_path, "robot_2.jpg", "good - hold")
@@ -25,12 +26,14 @@ def test_label_file_round_trip(tmp_path):
     assert read_labels(tmp_path) == {"robot_2.jpg": "good - hold", "webcam_1.jpg": "move closer"}
 
 
+# unknown label is an error
 def test_unknown_advice_in_labels_fails_loudly(tmp_path):
     (tmp_path / LABELS_FILE).write_text("filename,expected_advice\nwebcam_1.jpg,turn around\n", encoding="utf-8")
     with pytest.raises(ValueError, match="unknown advice"):
         read_labels(tmp_path)
 
 
+# camera name from the file name
 def test_camera_from_file_name():
     assert camera_of("robot_20261222-101010_5.jpg") == "robot"
     assert camera_of("webcam_20261222-101010_5.jpg") == "webcam"
@@ -38,12 +41,14 @@ def test_camera_from_file_name():
         camera_of("photo.jpg")
 
 
+# extra details in advice are ignored
 def test_check_compares_advice_kind_only():
     assert Check("a.jpg", "good - hold", "good - hold (1/10)").ok
     assert Check("a.jpg", "back up a little", "back up a little (left foot cut)").ok
     assert not Check("a.jpg", "turn left", "turn right").ok
 
 
+# program advice matches the human labels
 @pytest.mark.skipif(not MODEL.is_file(), reason="pose model not downloaded")
 @pytest.mark.skipif(not read_labels(FOLDER), reason="no labelled frames in data/labeled_frames (not in git)")
 def test_labelled_frames_agree():

@@ -37,12 +37,14 @@ def person(x: float = 0.5, nose: float = 0.25, shoulders: float = 0.35, hips: fl
     return p
 
 
+# make landmarks from chosen points
 def lm(points: np.ndarray) -> Landmarks:
     return Landmarks(points=points, detected=True)
 
 
 # --- the five cases named in the guide ------------------------------------------------------------
 
+# a person in the middle
 def test_centred_full_body():
     m = measure(lm(person()), CFG)
     assert m.detected and m.reject_reason == ""
@@ -54,6 +56,7 @@ def test_centred_full_body():
     assert m.h_reliable
 
 
+# feet outside the picture
 def test_feet_below_the_frame():
     p = person(feet=1.08)
     p[FOOT_POINTS, 3] = 0.1                                   # MediaPipe: predicted there, but not visible
@@ -64,6 +67,7 @@ def test_feet_below_the_frame():
     assert m.y_bottom == pytest.approx(1.08)                  # MediaPipe's predicted feet, used as a best guess
 
 
+# head outside the picture
 def test_head_above_the_frame():
     p = person(nose=0.02, shoulders=0.15, hips=0.45, feet=0.85)
     p[T.NOSE, 3] = 0.3
@@ -74,6 +78,7 @@ def test_head_above_the_frame():
     assert m.h_reliable                                       # feet fine; only the top is cut
 
 
+# person cut at the left edge
 def test_person_at_left_edge():
     p = person(x=0.04, half_width=0.06)                       # right side of the body at x = -0.02
     m = measure(lm(p), CFG)
@@ -82,6 +87,7 @@ def test_person_at_left_edge():
     assert set(m.cut_parts) == {"head top", "right shoulder", "right foot"}
 
 
+# hidden feet count as cut
 def test_low_visibility_ankles():
     p = person()
     p[FOOT_POINTS, 3] = 0.2                                   # e.g. legs behind a chair
@@ -90,6 +96,7 @@ def test_low_visibility_ankles():
     assert not m.h_reliable
 
 
+# upper body ends at the hips
 def test_upper_body_mode_uses_hips():
     p = person(nose=0.25, shoulders=0.4, hips=0.85, feet=1.6)  # close: legs far below the picture
     p[FOOT_POINTS, 3] = 0.05
@@ -101,6 +108,7 @@ def test_upper_body_mode_uses_hips():
     assert m.h_reliable
 
 
+# hips cut in upper body mode
 def test_upper_body_mode_hip_cut():
     p = person(nose=0.3, shoulders=0.55, hips=0.97, feet=1.6)
     m = measure(lm(p), UPPER)
@@ -110,6 +118,7 @@ def test_upper_body_mode_hip_cut():
     assert not measure(lm(p), UPPER).h_reliable              # below the picture: h is only a lower bound
 
 
+# feet near the edge are still measured
 def test_feet_in_margin_are_cut_but_still_measured():
     # Phase 5 finding: on the 3 m clip the feet are at 0.985 - inside the picture, inside the bottom margin.
     # They count as "cut" for framing, but h is a real measurement (so the distance can be estimated).
@@ -118,6 +127,7 @@ def test_feet_in_margin_are_cut_but_still_measured():
     assert m.h_reliable
 
 
+# one foot outside: height unreliable
 def test_one_foot_below_the_picture_makes_h_unreliable():
     p = person()
     p[[T.RIGHT_ANKLE, T.RIGHT_HEEL, T.RIGHT_FOOT_INDEX], 1] = 1.04   # predicted below the bottom edge
@@ -127,6 +137,7 @@ def test_one_foot_below_the_picture_makes_h_unreliable():
 
 # --- details ----------------------------------------------------------------------------------------
 
+# one hidden foot point is normal
 def test_one_hidden_foot_point_is_not_a_cut():
     # Facing the camera, the heel is often hidden behind the toes: still a visible, uncut foot.
     p = person()
@@ -135,6 +146,7 @@ def test_one_hidden_foot_point_is_not_a_cut():
     assert m.n_cut == 0 and m.h_reliable
 
 
+# lowest visible point is the bottom
 def test_bottom_uses_lowest_visible_foot_point():
     p = person(feet=0.80)
     p[T.LEFT_FOOT_INDEX, 1] = 0.86                            # toes a bit lower than the ankle
@@ -144,12 +156,14 @@ def test_bottom_uses_lowest_visible_foot_point():
     assert y == pytest.approx(0.86) and reliable
 
 
+# too near the edge counts as cut
 def test_inside_margin_counts_as_cut():
     # Feet at 0.97: inside the picture but within 5 % of the bottom edge -> cut (no room under the feet).
     m = measure(lm(person(feet=0.97)), CFG)
     assert set(m.cut_parts) == {"left foot", "right foot"}
 
 
+# head top estimate grows with size
 def test_head_top_scales_with_person_size():
     small = head_top_y(lm(person(nose=0.40, shoulders=0.45)), 0.6)   # far away: ruler 0.05
     big = head_top_y(lm(person(nose=0.20, shoulders=0.40)), 0.6)     # close: ruler 0.20
@@ -157,22 +171,26 @@ def test_head_top_scales_with_person_size():
     assert 0.20 - big == pytest.approx(0.12)
 
 
+# body centre ignores the nose
 def test_centre_x_uses_shoulders_and_hips_not_nose():
     p = person(x=0.6)
     p[T.NOSE, 0] = 0.9                                        # head tilted far to one side
     assert centre_x(lm(p)) == pytest.approx(0.6)
 
 
+# no cuts for a good pose
 def test_cut_parts_function_directly():
     assert cut_parts(lm(person()), "full_body", 0.6, 0.05, 0.05, 0.5) == []
 
 
 # --- plausibility -----------------------------------------------------------------------------------
 
+# no landmarks, no measurement
 def test_no_person():
     assert measure(Landmarks.none(), CFG) == Measurement(detected=False)
 
 
+# impossible poses are rejected
 @pytest.mark.parametrize("change, reason", [
     ("shoulders_hidden", "shoulders not visible"),
     ("upside_down", "body not upright"),
@@ -191,6 +209,7 @@ def test_implausible_detections_count_as_no_person(change, reason):
     assert m.reject_reason.startswith(reason)
 
 
+# a very close person is accepted
 def test_too_close_person_is_still_a_person():
     # The robot must be told to back up, so a very close person (head and feet cut) is NOT rejected.
     p = person(nose=-0.05, shoulders=0.2, hips=0.7, feet=1.4)
@@ -201,6 +220,7 @@ def test_too_close_person_is_still_a_person():
     assert m.detected and {"head top", "left foot", "right foot"} <= set(m.cut_parts)
 
 
+# sitting is still a person
 def test_sitting_person_is_plausible():
     # Sitting is a real person; deciding "not a good photo" is the capture rule's job, not measure's.
     assert plausibility(lm(person(hips=0.6, feet=0.68)), "full_body", 0.5) == ""
@@ -208,16 +228,19 @@ def test_sitting_person_is_plausible():
 
 # --- smoothing --------------------------------------------------------------------------------------
 
+# a test measurement
 def M(y_top: float, y_bottom: float, x_c: float) -> Measurement:
     return Measurement(detected=True, y_top=y_top, y_bottom=y_bottom, h=y_bottom - y_top, x_c=x_c,
                        h_reliable=True)
 
 
+# first value is not changed
 def test_smoother_first_frame_passes_through():
     s = Smoother(0.5)
     assert s.update(M(0.2, 0.8, 0.5)) == M(0.2, 0.8, 0.5)
 
 
+# smoothing formula
 def test_smoother_ema_maths():
     s = Smoother(0.5)
     s.update(M(0.2, 0.8, 0.5))
@@ -229,6 +252,7 @@ def test_smoother_ema_maths():
     assert out.x_c == pytest.approx(0.65)                     # 75 % after 2 frames
 
 
+# cuts are reported at once
 def test_smoother_does_not_smooth_cuts():
     s = Smoother(0.5)
     s.update(M(0.2, 0.8, 0.5))
@@ -237,6 +261,7 @@ def test_smoother_does_not_smooth_cuts():
     assert out.cut_parts == ("left foot",) and not out.h_reliable
 
 
+# losing the person clears old values
 def test_smoother_resets_when_person_lost():
     s = Smoother(0.5)
     s.update(M(0.2, 0.8, 0.1))
@@ -244,12 +269,14 @@ def test_smoother_resets_when_person_lost():
     assert s.update(M(0.2, 0.8, 0.9)).x_c == pytest.approx(0.9)   # no trace of the old 0.1
 
 
+# alpha 1 means no smoothing
 def test_smoother_alpha_one_is_no_smoothing():
     s = Smoother(1.0)
     s.update(M(0.2, 0.8, 0.1))
     assert s.update(M(0.3, 0.9, 0.9)) == M(0.3, 0.9, 0.9)
 
 
+# invalid alpha is an error
 @pytest.mark.parametrize("bad", [0.0, -0.1, 1.5])
 def test_smoother_rejects_bad_alpha(bad):
     with pytest.raises(ValueError):
@@ -270,21 +297,25 @@ def robot_view_person(h: float) -> np.ndarray:
     return person(nose=nose, shoulders=nose + ruler, hips=y_top + 0.48 * h, feet=feet)
 
 
+# robot settings
 def test_robot_config_keeps_the_margins_and_a_smaller_target():
     assert ROBOT.margin == CFG.margin                       # head and sides keep their margin
     assert ROBOT.target_h < CFG.target_h                    # smaller person -> headroom with the level camera
 
 
+# target size fits in the picture
 def test_robot_person_at_target_size_is_not_cut():
     assert measure(lm(robot_view_person(ROBOT.target_h)), ROBOT).n_cut == 0
 
 
+# head stays visible at all good sizes
 def test_robot_head_stays_inside_across_the_whole_good_size_band():
     # "good" allows |size error| < good_size_tol, so the largest good person is target * (1 + tol).
     biggest_good = ROBOT.target_h * (1 + ROBOT.good_size_tol)
     assert measure(lm(robot_view_person(biggest_good)), ROBOT).n_cut == 0
 
 
+# the old target was too large
 def test_robot_old_target_size_cuts_the_head():
     # C2: at the old target h 0.55 the head top sat on the 5 % margin -> "back up a little" / hold rocking.
     assert "head top" in measure(lm(robot_view_person(0.60)), ROBOT).cut_parts
@@ -302,17 +333,20 @@ def sideways_person(far_shoulder_vis: float = 0.9) -> np.ndarray:
     return p
 
 
+# ratio when facing the camera
 def test_facing_ratio_front_on():
     # half_width 0.05 -> shoulders 0.10 apart * 4/3 = 0.133 px-units; torso 0.20 -> ratio 0.667
     assert measure(lm(person()), CFG).facing_ratio == pytest.approx(0.1 * ASPECT / 0.2)
 
 
+# ratio is the same near and far
 def test_facing_ratio_is_independent_of_distance():
     near = measure(lm(person(nose=0.10, shoulders=0.20, hips=0.60, feet=0.94, half_width=0.10)), CFG)
     far = measure(lm(person(nose=0.40, shoulders=0.45, hips=0.55, feet=0.70, half_width=0.025)), CFG)
     assert near.facing_ratio == pytest.approx(far.facing_ratio)
 
 
+# side view and back view
 def test_facing_ratio_sideways_and_back_turned():
     assert abs(measure(lm(sideways_person()), CFG).facing_ratio) < CFG.facing_min_ratio
     back = person()
@@ -320,6 +354,7 @@ def test_facing_ratio_sideways_and_back_turned():
     assert measure(lm(back), CFG).facing_ratio < 0
 
 
+# side view hides one shoulder
 def test_sideways_hidden_far_shoulder_is_not_cut_and_not_rejected():
     # The far shoulder is hidden BEHIND the body: the person is still there and nothing is cut off.
     m = measure(lm(sideways_person(far_shoulder_vis=0.1)), CFG)
@@ -327,12 +362,14 @@ def test_sideways_hidden_far_shoulder_is_not_cut_and_not_rejected():
     assert "left shoulder" not in m.cut_parts and m.n_cut == 0
 
 
+# front view needs both shoulders
 def test_front_on_hidden_shoulder_is_still_cut():
     p = person()
     p[T.LEFT_SHOULDER, 3] = 0.1
     assert not measure(lm(p), CFG).detected                   # facing: both shoulders must be visible
 
 
+# image shape affects the ratio
 def test_aspect_changes_ratio():
     wide = measure(lm(person()), CFG, aspect=16 / 9).facing_ratio
     assert wide == pytest.approx(0.1 * (16 / 9) / 0.2)

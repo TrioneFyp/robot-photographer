@@ -31,6 +31,7 @@ def board_poses(n: int = 15, seed: int = 1):
     return poses
 
 
+# make fake chessboard views from a known camera
 def synthetic_views(K=TRUE_K, dist=TRUE_DIST, n=15):
     obj = board_points(COLS, ROWS, SQUARE_M)
     objs, imgs = [], []
@@ -41,6 +42,7 @@ def synthetic_views(K=TRUE_K, dist=TRUE_DIST, n=15):
     return objs, imgs
 
 
+# corner positions on the board
 def test_board_points_layout():
     pts = board_points(COLS, ROWS, SQUARE_M)
     assert pts.shape == (54, 3)
@@ -48,6 +50,7 @@ def test_board_points_layout():
     assert (pts[:, 2] == 0).all()                              # flat board
 
 
+# calibration finds the known camera values
 def test_calibration_recovers_known_camera():
     objs, imgs = synthetic_views()
     c = calibrate(objs, imgs, (W, H), square_mm=25.0, board=(COLS, ROWS))
@@ -58,6 +61,7 @@ def test_calibration_recovers_known_camera():
     assert c.n_images == 15 and len(c.per_image_error) == 15
 
 
+# more noise gives a bigger error
 def test_noisy_corners_give_rms_about_the_noise():
     objs, imgs = synthetic_views()
     rng = np.random.default_rng(7)
@@ -67,6 +71,7 @@ def test_noisy_corners_give_rms_about_the_noise():
     assert c.fx == pytest.approx(520, rel=0.03)
 
 
+# too few photos is an error
 def test_too_few_views_fails_loudly():
     objs, imgs = synthetic_views(n=2)
     with pytest.raises(ValueError, match="at least 3"):
@@ -92,6 +97,7 @@ def render_board(rvec, t, K=TRUE_K) -> np.ndarray:
     return cv2.warpPerspective(board, Hm, (W, H), borderValue=170)
 
 
+# corners are found on a drawn board
 def test_find_corners_on_a_rendered_board():
     rvec, t = np.array([0.2, -0.15, 0.05]), np.array([-0.1, -0.06, 0.6])
     gray = render_board(rvec, t)
@@ -103,12 +109,14 @@ def test_find_corners_on_a_rendered_board():
     assert err.max() < 0.5                                     # sub-pixel accurate
 
 
+# a partly visible board is rejected
 def test_find_corners_needs_the_full_board():
     gray = render_board(np.array([0.0, 0.0, 0.0]), np.array([0.05, -0.06, 0.35]))  # too close: board cut off
     assert find_corners(gray, COLS, ROWS, fast=True) is None
     assert find_corners(np.full((H, W), 128, np.uint8), COLS, ROWS) is None
 
 
+# saved values load back the same
 def test_save_and_load_round_trip(tmp_path):
     objs, imgs = synthetic_views()
     c = calibrate(objs, imgs, (W, H), square_mm=24.6, board=(COLS, ROWS))
@@ -120,16 +128,19 @@ def test_save_and_load_round_trip(tmp_path):
     assert back.rms == pytest.approx(c.rms, abs=1e-4)
 
 
+# a calibration with chosen values
 def make_calib(K=TRUE_K, dist=TRUE_DIST) -> Calibration:
     return Calibration(K=K, dist=dist, image_size=(W, H), rms=0.3)
 
 
+# no distortion, no change
 def test_undistort_with_zero_distortion_changes_nothing():
     img = np.random.default_rng(3).integers(0, 255, (H, W, 3), dtype=np.uint8)
     out = Undistorter(make_calib(dist=np.zeros(5)))(img)
     assert np.abs(out.astype(int) - img.astype(int)).mean() < 1.0
 
 
+# undistortion corrects a point
 def test_undistort_moves_a_distorted_point_back():
     # A point that the lens pushed outwards (k1 > 0) must come back to its straight-line position.
     ideal = np.array([[[560.0, 420.0]]])
@@ -144,11 +155,13 @@ def test_undistort_moves_a_distorted_point_back():
     assert abs(xs.mean() - 560) < 2 and abs(ys.mean() - 420) < 2
 
 
+# wrong image size is an error
 def test_undistort_rejects_wrong_frame_size():
     with pytest.raises(ValueError, match="calibration is for 640x480"):
         Undistorter(make_calib())(np.zeros((720, 1280, 3), np.uint8))
 
 
+# distance from height, worked by hand
 def test_distance_formula_worked_example():
     # fy 518 px, person 1.70 m, h = 0.30 of 480 px = 144 px  ->  Z = 518 * 1.70 / 144 = 6.12 m
     assert estimate_distance(0.30, 480, 518.0, 1.70) == pytest.approx(6.115, abs=0.01)
@@ -156,12 +169,14 @@ def test_distance_formula_worked_example():
     assert estimate_distance(0.60, 480, 518.0, 1.70) == pytest.approx(6.115 / 2, abs=0.01)
 
 
+# distance agrees with the camera model
 def test_distance_matches_the_pinhole_projection():
     # A 1.70 m person 3 m straight ahead appears fy * 1.70 / 3 px tall; the estimate must give 3 m back.
     h_px = 518.0 * 1.70 / 3.0
     assert estimate_distance(h_px / 480, 480, 518.0, 1.70) == pytest.approx(3.0)
 
 
+# no distance when the height is unreliable
 def test_with_distance_only_when_trustworthy():
     calib = make_calib()
     good = Measurement(detected=True, h=0.6, h_reliable=True)
@@ -171,6 +186,7 @@ def test_with_distance_only_when_trustworthy():
     assert with_distance(Measurement(detected=False), calib, 1.7, 480).distance_m is None
 
 
+# copy of a measurement with a different height
 def replace_h(m: Measurement, reliable: bool) -> Measurement:
     from dataclasses import replace
     return replace(m, h_reliable=reliable)

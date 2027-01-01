@@ -19,6 +19,7 @@ CLIP = CFG.resolve_path("data/clips/stand_3m.mp4")
 needs_model = pytest.mark.skipif(not MODEL.is_file(), reason="pose model not downloaded")
 
 
+# load the real pose model once
 @pytest.fixture
 def detector():
     from photobot.pose import PoseDetector
@@ -26,6 +27,7 @@ def detector():
         yield det
 
 
+# empty picture: nobody
 @needs_model
 def test_blank_image_has_no_person(detector):
     frame = Frame(image=np.full((480, 640, 3), 128, dtype=np.uint8), t_capture=1.0, index=0)
@@ -34,6 +36,7 @@ def test_blank_image_has_no_person(detector):
     assert result.points.shape == (N_LANDMARKS, 4)
 
 
+# the model finds the person in the clip
 @needs_model
 @pytest.mark.skipif(not CLIP.is_file(), reason="local clip data/clips/stand_3m.mp4 not present")
 def test_person_in_recorded_clip_is_found(detector):
@@ -47,18 +50,21 @@ def test_person_in_recorded_clip_is_found(detector):
     assert 0.0 <= last.points[0, 0] <= 1.0  # nose x inside the image
 
 
+# timestamps always go up
 @needs_model
 def test_timestamps_strictly_increase_even_for_equal_capture_times(detector):
     stamps = [detector.next_timestamp_ms(t) for t in (1.0, 1.0, 1.0004, 0.9, 2.0)]
     assert stamps == [1000, 1001, 1002, 1003, 2000]
 
 
+# colour shows visibility
 def test_visibility_colour_goes_red_to_green():
     assert visibility_colour(0.0) == (0, 0, 255)      # BGR red
     assert visibility_colour(0.5) == (0, 255, 255)    # yellow
     assert visibility_colour(1.0) == (0, 255, 0)      # green
 
 
+# drawing does not crash
 def test_draw_skeleton_handles_points_outside_image_and_no_person():
     image = np.zeros((480, 640, 3), dtype=np.uint8)
     draw_skeleton(image, Landmarks.none())             # no person: draws nothing

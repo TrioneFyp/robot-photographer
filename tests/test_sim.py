@@ -26,18 +26,21 @@ def test_camera_matches_the_floor_run_log():
     assert uv[0, 1] == pytest.approx(0.06, abs=0.02) and uv[1, 1] == pytest.approx(0.586, abs=0.02)
 
 
+# left and right are not swapped
 def test_camera_left_right():
     cam = PinholeCamera(500, 640, 480, 0.34, 0.0)
     uv, _ = cam.project(Pose(0, 0, 0), np.array([[3.0, 0.5, 0.34], [3.0, -0.5, 0.34]]))   # +y = robot's left
     assert uv[0, 0] < 0.5 < uv[1, 0]
 
 
+# turns the right way
 def test_robot_turns_towards_a_person_on_its_left():
     sim = Simulation(CFG, start_facing(3.6, 0, -15), noise=False)   # looking 15 deg right of the person
     turns = [sim.step().cmd.angular for _ in range(5)]
     assert all(a >= 0 for a in turns) and max(turns) > 0
 
 
+# drives the right way
 @pytest.mark.parametrize("start, sign", [((2.8, 0, 0), -1), ((5.0, 0, 0), +1)])   # 2.8 m: closest start the level camera sees
 def test_robot_backs_away_when_close_and_approaches_when_far(start, sign):
     sim = Simulation(CFG, start_facing(*start), noise=False)
@@ -80,6 +83,7 @@ def test_too_close_to_see_fails_without_driving_at_the_person():
         assert all(s.cmd.linear == 0.0 for s in r.steps)
 
 
+# lost person: stop, then fail
 def test_lost_person_stops_within_lost_timeout_and_then_fails():
     gone = 4.0
     sim = Simulation(CFG, start_facing(5.0, 0, 10), seed=3, person_gone_at=gone)
@@ -93,6 +97,7 @@ def test_lost_person_stops_within_lost_timeout_and_then_fails():
     assert steps[-1].t - lost.t == pytest.approx(CFG.safety.reacquire_window_s, abs=2 * CFG.sim.dt_s)
 
 
+# final size is near the target
 def test_robot_ends_close_to_the_target_size():
     r = Simulation(CFG, start_facing(5.0, 20, 15), seed=1).run()
     assert r.success

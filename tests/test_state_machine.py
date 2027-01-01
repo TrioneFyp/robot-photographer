@@ -44,12 +44,14 @@ class Run:
         return self.sm.state
 
 
+# person at start: SERVO
 def test_start_with_person_goes_to_servo():
     r = Run()
     d = r.feed(FAR)
     assert r.state is State.SERVO and d.command.linear > 0
 
 
+# nobody at start: SEARCH
 def test_start_without_person_searches_turning_on_the_spot():
     r = Run()
     d = r.feed(NOBODY)
@@ -57,6 +59,7 @@ def test_start_without_person_searches_turning_on_the_spot():
     assert d.command.linear == 0 and d.command.angular == CFG.control.search_ang
 
 
+# one detection is not enough
 def test_search_needs_confirm_frames_in_a_row():
     r = Run()
     r.feed(NOBODY)
@@ -68,6 +71,7 @@ def test_search_needs_confirm_frames_in_a_row():
     assert r.state is State.SERVO
 
 
+# target line is chosen at SERVO
 def test_search_locks_the_third_line_when_servo_starts():
     r = Run()
     r.feed(NOBODY)
@@ -76,6 +80,7 @@ def test_search_locks_the_third_line_when_servo_starts():
     assert r.state is State.SERVO and r.decisions[-1].framing.x_target == THIRD
 
 
+# nobody found: FAIL
 def test_search_timeout_fails():
     r = Run()
     r.feed(NOBODY, int(CFG.control.search_timeout_s / DT) + 2)
@@ -83,6 +88,7 @@ def test_search_timeout_fails():
     assert r.decisions[-1].command.angular == 0
 
 
+# good framing: HOLD
 def test_servo_to_hold_when_good_and_nothing_to_correct():
     r = Run()
     r.feed(FAR)
@@ -90,6 +96,7 @@ def test_servo_to_hold_when_good_and_nothing_to_correct():
     assert r.state is State.HOLD and d.command.linear == 0 and d.command.angular == 0
 
 
+# keep correcting small errors
 def test_servo_keeps_correcting_inside_tolerance_but_outside_dead_band():
     # size error 0.07: "good" (< 0.10) but outside the 0.03 dead-band -> keep driving (hysteresis)
     r = Run()
@@ -97,6 +104,7 @@ def test_servo_keeps_correcting_inside_tolerance_but_outside_dead_band():
     assert r.state is State.SERVO and d.command.linear > 0 and d.framing.good
 
 
+# HOLD, CAPTURE, then DONE
 def test_hold_to_capture_after_good_frames_then_done_after_settle():
     r = Run()
     r.feed(person(), CFG.framing.good_frames)
@@ -110,6 +118,7 @@ def test_hold_to_capture_after_good_frames_then_done_after_settle():
     assert all(x.command.linear == 0 and x.command.angular == 0 for x in r.decisions)
 
 
+# bad framing: back to SERVO
 def test_hold_back_to_servo_when_framing_breaks():
     r = Run()
     r.feed(person(), 3)
@@ -118,6 +127,7 @@ def test_hold_back_to_servo_when_framing_breaks():
     assert r.state is State.SERVO and d.command.linear == 0      # stop this frame, let it settle
 
 
+# moving cancels the photo
 def test_capture_back_to_servo_if_person_moves():
     r = Run()
     r.feed(person(), CFG.framing.good_frames)
@@ -125,6 +135,7 @@ def test_capture_back_to_servo_if_person_moves():
     assert r.state is State.SERVO
 
 
+# lost person: LOST_STOP
 @pytest.mark.parametrize("start_frames", [1, 3, CFG.framing.good_frames])   # SERVO, HOLD, CAPTURE
 def test_person_missing_longer_than_lost_timeout_stops(start_frames):
     r = Run()
@@ -136,6 +147,7 @@ def test_person_missing_longer_than_lost_timeout_stops(start_frames):
     assert r.state is State.LOST_STOP and d.command.linear == 0 and d.command.angular == 0
 
 
+# one missed frame only pauses
 def test_one_missed_frame_in_servo_gives_zero_but_no_lost_stop():
     r = Run()
     r.feed(FAR)
@@ -143,6 +155,7 @@ def test_one_missed_frame_in_servo_gives_zero_but_no_lost_stop():
     assert r.state is State.SERVO and d.command.linear == 0
 
 
+# person comes back
 def test_lost_stop_back_to_servo_when_person_returns_in_time():
     r = Run()
     r.feed(person(x_c=0.45))
@@ -167,6 +180,7 @@ def test_lost_stop_ignores_a_flickering_detection():
             assert d.command.linear == 0 and d.command.angular == 0
 
 
+# person does not come back: FAIL
 def test_lost_stop_fails_after_reacquire_window():
     r = Run()
     r.feed(FAR)
@@ -174,6 +188,7 @@ def test_lost_stop_fails_after_reacquire_window():
     assert r.state is State.FAIL and r.sm.info.note == "person lost"
 
 
+# finished states do not change
 def test_done_and_fail_stay_put_until_reset():
     r = Run()
     r.feed(person(), CFG.framing.good_frames + int(CFG.capture.settle_s / DT))
@@ -185,6 +200,7 @@ def test_done_and_fail_stay_put_until_reset():
     assert r.state is State.SERVO
 
 
+# how long the person is missing
 def test_missing_seconds():
     r = Run()
     assert r.sm.missing_s(0.0) == float("inf")

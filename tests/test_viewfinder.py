@@ -12,10 +12,12 @@ from photobot.viewfinder import (BAR_H, GREEN, TOP_H, YELLOW, ViewState, draw_vi
 H, W = 480, 640
 
 
+# a plain test picture
 def image(value: int = 90) -> np.ndarray:
     return np.full((H, W, 3), value, dtype=np.uint8)
 
 
+# landmarks of a standing person
 def standing() -> Landmarks:
     p = np.zeros((N_LANDMARKS, 4), dtype=np.float32)
     p[:, 0], p[:, 1], p[:, 3] = 0.5, 0.5, 0.9
@@ -24,16 +26,19 @@ def standing() -> Landmarks:
     return Landmarks(points=p, detected=True)
 
 
+# no person, no box
 def test_person_box_none_when_nobody():
     assert person_box(Landmarks.none(), W, H) is None
 
 
+# box covers the whole body
 def test_person_box_surrounds_the_body_with_room_for_the_head():
     x1, y1, x2, y2 = person_box(standing(), W, H)
     assert x1 < 0.45 * W and x2 > 0.55 * W
     assert y1 < 0.2 * H - 10 and y2 > 0.9 * H          # extra room above the nose for the rest of the head
 
 
+# box uses only visible points
 def test_person_box_ignores_invisible_points_and_stays_in_the_picture():
     lm = standing()
     lm.points[T.LEFT_WRIST] = [1.6, -0.4, 0, 0.1]      # predicted far outside, not visible
@@ -45,12 +50,14 @@ def test_person_box_ignores_invisible_points_and_stays_in_the_picture():
 WINDOW_H = TOP_H + H + BAR_H
 
 
+# drawing works on a copy
 def test_draw_viewfinder_does_not_change_the_input():
     img = image()
     out = draw_viewfinder(img, ViewState(hint="Please face the camera", timer_s=12.0))
     assert out.shape == (WINDOW_H, W, 3) and (img == 90).all()
 
 
+# bars do not hide the picture
 def test_bars_never_cover_the_picture_edges():
     # The feet at the bottom edge are what the photo rule checks: the bottom rows of the camera picture must be
     # shown unchanged (only the faint grid may cross them).
@@ -61,11 +68,13 @@ def test_bars_never_cover_the_picture_edges():
     assert (np.abs(bottom_rows - 200) <= 60).all()
 
 
+# count pixels of one colour near the shutter ring
 def ring_pixels(view: np.ndarray, colour) -> int:
     ring = view[-BAR_H:, W // 2 - 40:W // 2 + 40].astype(int)
     return int((np.abs(ring - np.array(colour)).sum(axis=2) < 60).sum())
 
 
+# shutter ring shows progress
 def test_shutter_ring_fills_with_progress_and_turns_green_when_settling():
     empty = draw_viewfinder(image(), ViewState(hint="", progress=0.0))
     half = draw_viewfinder(image(), ViewState(hint="", progress=0.5))
@@ -75,6 +84,7 @@ def test_shutter_ring_fills_with_progress_and_turns_green_when_settling():
     assert ring_pixels(settling, GREEN) > 300
 
 
+# thumbnail position
 def test_thumbnail_is_drawn_bottom_left():
     thumb = make_thumbnail(np.full((H, W, 3), 250, dtype=np.uint8))
     assert thumb.shape[0] == BAR_H - 16 and abs(thumb.shape[1] / thumb.shape[0] - W / H) < 0.05
@@ -83,6 +93,7 @@ def test_thumbnail_is_drawn_bottom_left():
     assert (corner >= 240).all(axis=2).sum() > 0.8 * thumb.shape[0] * thumb.shape[1]
 
 
+# flash effect
 def test_flash_goes_from_white_back_to_the_photo():
     photo = image(40)
     frames = flash_frames(photo, steps=6)
@@ -92,6 +103,7 @@ def test_flash_goes_from_white_back_to_the_photo():
     assert means == sorted(means, reverse=True)
 
 
+# review screen size
 def test_review_frame_keeps_the_size():
     out = review_frame(image(), ["PHOTO SAVED", "sessions/x/photo.jpg"], good=True)
     assert out.shape == (WINDOW_H, W, 3)               # same window size as the live view: no jumping
