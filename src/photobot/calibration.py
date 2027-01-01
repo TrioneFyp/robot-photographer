@@ -34,7 +34,7 @@ class Calibration:
     """What calibration measured. K and dist are numpy arrays; the rest documents how good and where from."""
 
     K: np.ndarray                 # 3 x 3 camera matrix
-    dist: np.ndarray              # distortion coefficients (k1, k2, p1, p2, k3)
+    dist: np.ndarray              # distortion coefficients in OpenCV's order: k1, k2, p1, p2, k3 (k3 is last)
     image_size: tuple[int, int]   # (width, height) the calibration is valid for
     rms: float                    # RMS reprojection error in pixels (good: < 1)
     n_images: int = 0
@@ -77,7 +77,8 @@ def corner_spacing(corners: np.ndarray, cols: int, rows: int) -> float:
 
 
 def find_corners(gray: np.ndarray, cols: int, rows: int, fast: bool = False) -> Optional[np.ndarray]:
-    """Inner chessboard corners in pixels (N x 1 x 2, sub-pixel accurate), or None if the FULL board is not found.
+    """Inner chessboard corners in pixels (N x 1 x 2, sub-pixel accurate), or None if the photo is not usable: the
+    FULL board is not found, its squares are too small, or the refinement moves a corner too far.
 
     fast=True only checks quickly whether a board is there (for the live preview) and skips the refinement.
     """
@@ -90,13 +91,15 @@ def find_corners(gray: np.ndarray, cols: int, rows: int, fast: bool = False) -> 
     corners = corners.reshape(-1, 1, 2)   # OpenCV 5 returns N x 2, OpenCV 4 returned N x 1 x 2: use one shape
     if fast:
         return corners
-    # The tutorial's fixed (11, 11) search window is 23 x 23 px. On a far board the squares are only ~10 px, so
-    # the window reaches the next corner and corners jumped onto their neighbours (robot photos 2026-12-22:
-    # RMS 4.1 px). So: the window is sized from the smallest corner spacing in this photo, and a photo whose
-    # refinement still moves a corner by more than a quarter of a square is rejected.
+    # cornerSubPix takes HALF the window size, so the tutorial's fixed (11, 11) searches 23 x 23 px (2 * 11 + 1).
+    # On a far board the squares are only ~10 px, so the window reaches the next corner and corners jumped onto
+    # their neighbours (robot photos 2026-12-22: RMS 4.1 px). So: the window is sized from the smallest
+    # corner spacing in this photo, and a photo whose refinement still moves a corner by more than a quarter of a
+    # square is rejected.
     spacing = corner_spacing(corners, cols, rows)
     if spacing < MIN_SQUARE_PX:
         return None                       # squares too small to locate the corners reliably
+    # Half-window = 0.4 of a square, so it cannot reach the next corner; kept between 2 px and the tutorial's 11 px.
     half = int(max(2, min(11, round(0.4 * spacing))))
     refined = cv2.cornerSubPix(gray, corners.copy(), (half, half), (-1, -1), SUBPIX_CRITERIA).reshape(-1, 1, 2)
     if np.max(np.linalg.norm(refined - corners, axis=2)) > 0.25 * spacing:
@@ -188,7 +191,7 @@ def estimate_distance(h: float, image_height: int, fy: float, person_height_m: f
 
     h is the measured height as a fraction of the image height, so h_pixels = h * image_height.
     H is an ASSUMED real height (person.assumed_height_m): a person 10 % shorter than assumed is estimated
-    10 % too far away. That is the main limitation.
+    about 11 % too far away (1 / 0.9 = 1.11). That is the main limitation.
     """
     if h <= 0:
         raise ValueError(f"height fraction must be positive, got {h}")
@@ -197,8 +200,9 @@ def estimate_distance(h: float, image_height: int, fy: float, person_height_m: f
 
 def with_distance(m: Measurement, calib: Optional[Calibration], person_height_m: float,
                   image_height: int) -> Measurement:
-    """The Measurement with distance_m filled in, or None when it would be wrong: no calibration, nobody, or
-    h is unreliable (feet cut or hidden, so h is too small and the distance too large)."""
+    """Return a copy of the Measurement with distance_m filled in. distance_m is None when the estimate would be
+    wrong: no calibration, nobody in view, or h is unreliable (feet cut or hidden, so h is too small and the
+    distance would come out too large)."""
     if calib is None or not m.detected or not m.h_reliable or m.h <= 0:
         return replace(m, distance_m=None)
     return replace(m, distance_m=estimate_distance(m.h, image_height, calib.fy, person_height_m))
